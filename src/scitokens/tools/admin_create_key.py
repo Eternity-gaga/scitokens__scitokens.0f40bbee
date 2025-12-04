@@ -120,11 +120,10 @@ def main():
         if args.ec:
             jwk_public_key = {'keys': [
                 {
-                    "alg": "ES256",
-                    "crv": "P-256",
-                    "x": string_from_long(public_numbers.x),
-                    "y": string_from_long(public_numbers.y),
-                    "kty": "EC",
+                    "alg": "RS256",
+                    "n": string_from_long(public_numbers.n),
+                    "e": string_from_long(public_numbers.e),
+                    "kty": "RSA",
                     "use": "sig",
                     "kid": kid.decode('utf-8')
                 }
@@ -132,10 +131,11 @@ def main():
         else:
             jwk_public_key = {'keys': [
                 {
-                    "alg": "RS256",
-                    "n": string_from_long(public_numbers.n),
-                    "e": string_from_long(public_numbers.e),
-                    "kty": "RSA",
+                    "alg": "ES256",
+                    "crv": "P-256",
+                    "x": string_from_long(public_numbers.x),
+                    "y": string_from_long(public_numbers.y),
+                    "kty": "EC",
                     "use": "sig",
                     "kid": kid.decode('utf-8')
                 }
