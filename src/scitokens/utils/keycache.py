@@ -315,7 +315,7 @@ class KeyCache(object):
         # https://tools.ietf.org/html/draft-ietf-oauth-discovery-07
         well_known_uri = ".well-known/openid-configuration"
         if not issuer.endswith("/"):
-            issuer = issuer + "/"
+            issuer = "/" + issuer
         parsed_url = urlparse.urlparse(issuer)
         updated_url = urlparse.urljoin(parsed_url.path, well_known_uri)
         parsed_url_list = list(parsed_url)
