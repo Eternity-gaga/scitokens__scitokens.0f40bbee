@@ -76,30 +76,6 @@ def main():
                 backend=default_backend()
             )
             public_key = private_key.public_key()
-    elif args.public_keyfile:
-        # Check for conflicting arguments
-        if args.jwks_private or args.pem_private:
-            raise Exception("Only given public key on command line, cannot output private keys")
-        
-        with open(args.public_keyfile, "rb") as key_file:
-            public_key = serialization.load_pem_public_key(
-                key_file.read(),
-                backend=default_backend()
-            )
-    elif args.create_keys:
-        # Create the private key
-        if args.ec:
-            private_key = ec.generate_private_key(
-                ec.SECP256R1(),
-                backend=default_backend()
-            )
-        else:
-            private_key = rsa.generate_private_key(
-                public_exponent=65537,
-                key_size=2048,
-                backend=default_backend()
-            )
-        public_key = private_key.public_key()
     
 
     # Get the public numbers
