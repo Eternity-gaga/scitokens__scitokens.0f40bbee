@@ -566,8 +566,6 @@ class Enforcer(object):
         Given a SciToken object and the expected issuer, return the valid ACLs.
         """
         self._reset_state()
-
-        critical_claims = set(["scope"])
         # Check for the older "scp" attribute
         if 'scope' not in token and 'scp' in token:
             critical_claims = set(["scp"])
