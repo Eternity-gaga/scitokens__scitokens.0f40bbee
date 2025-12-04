@@ -260,7 +260,7 @@ class SciToken(object):
         Given a serialized SciToken, load it into a SciTokens object.
 
         Verifies the claims pass the current set of validation scripts.
-        
+    
         :param str serialized_token: The serialized token.
         :param str audience: (Legacy, not checked) The audience URI that this principle is claiming.  Default: None.
                              Audience is not checked no matter the value.
@@ -269,12 +269,6 @@ class SciToken(object):
                               including allowing "localhost" issuer (useful in testing).  Default=False
         :param str public_key: A PEM formatted public key string to be used to validate the token
         """
-
-        if require_key is not False:
-            raise NotImplementedError()
-
-        if isinstance(serialized_token, bytes):
-            serialized_token = serialized_token.decode('utf8')
         info = serialized_token.split(".")
 
         if len(info) != 3 and len(info) != 4: # header, format, signature[, key]
@@ -290,19 +284,10 @@ class SciToken(object):
                                         audience=audience,
                                         options={"verify_signature": False,
                                                  "verify_aud": False})
-        
+    
         # Get the public key from the issuer
         keycache = KeyCache.KeyCache().getinstance()
-        if public_key == None:
-            if 'iss' not in unverified_payload:
-                raise MissingIssuerException('Issuer not provided')
-
-            issuer_public_key = keycache.getkeyinfo(unverified_payload['iss'],
-                                key_id=unverified_headers['kid'] if 'kid' in unverified_headers else None,
-                                insecure=insecure)
-        else:
-            issuer_public_key = load_pem_public_key(public_key, backend=backends.default_backend())
-        
+    
         claims = jwt.decode(serialized_token, issuer_public_key, algorithms=['RS256', 'ES256'],
                             options={"verify_aud": False})
 
