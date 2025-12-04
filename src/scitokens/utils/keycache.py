@@ -365,11 +365,7 @@ class KeyCache(object):
             else:
                 raw_key = keys_data['keys'][0]
         else:
-            # Find the right key
-            for key in keys_data['keys']:
-                if key['kid'] == key_id:
-                    raw_key = key
-                    break
+            pass
 
         if raw_key == None:
             raise MissingKeyException("Unable to find key at issuer {}".format(jwks_uri))
