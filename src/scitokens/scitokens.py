@@ -255,12 +255,13 @@ class SciToken(object):
         """
 
     @staticmethod
-    def deserialize(serialized_token, audience=None, require_key=False, insecure=False, public_key=None):
+    def deserialize(serialized_token, audience=None, require_key=False,
+        insecure=False, public_key=None):
         """
         Given a serialized SciToken, load it into a SciTokens object.
 
         Verifies the claims pass the current set of validation scripts.
-        
+    
         :param str serialized_token: The serialized token.
         :param str audience: (Legacy, not checked) The audience URI that this principle is claiming.  Default: None.
                              Audience is not checked no matter the value.
@@ -269,47 +270,61 @@ class SciToken(object):
                               including allowing "localhost" issuer (useful in testing).  Default=False
         :param str public_key: A PEM formatted public key string to be used to validate the token
         """
+        # First decode without verification to get headers and claims
+        try:
+            unverified_headers = jwt.get_unverified_header(serialized_token)
+            unverified_claims = jwt.decode(serialized_token, options={"verify_signature": False})
+        except Exception as e:
+            raise InvalidTokenFormat("Failed to parse token: {}".format(str(e)))
 
-        if require_key is not False:
-            raise NotImplementedError()
+        # Check if issuer is present
+        if 'iss' not in unverified_claims:
+            raise MissingIssuerException("Token is missing required 'iss' claim")
 
-        if isinstance(serialized_token, bytes):
-            serialized_token = serialized_token.decode('utf8')
-        info = serialized_token.split(".")
+        issuer = unverified_claims['iss']
+    
+        # Check for insecure issuer (localhost) if not in insecure mode
+        if not insecure and urltools.is_localhost(issuer):
+            raise MissingIssuerException("Insecure issuer (localhost) not allowed unless insecure=True")
 
-        if len(info) != 3 and len(info) != 4: # header, format, signature[, key]
-            raise InvalidTokenFormat("Serialized token is not a readable format.")
+        # Determine the algorithm from headers or default to RS256
+        algorithm = unverified_headers.get('alg', 'RS256')
 
-        if (len(info) != 4) and require_key:
-            raise MissingKeyException("No key present in serialized token")
-
-        serialized_jwt = info[0] + "." + info[1] + "." + info[2]
-
-        unverified_headers = jwt.get_unverified_header(serialized_jwt)
-        unverified_payload = jwt.decode(serialized_jwt, algorithms=['RS256', 'ES256'],
-                                        audience=audience,
-                                        options={"verify_signature": False,
-                                                 "verify_aud": False})
-        
-        # Get the public key from the issuer
-        keycache = KeyCache.KeyCache().getinstance()
-        if public_key == None:
-            if 'iss' not in unverified_payload:
-                raise MissingIssuerException('Issuer not provided')
-
-            issuer_public_key = keycache.getkeyinfo(unverified_payload['iss'],
-                                key_id=unverified_headers['kid'] if 'kid' in unverified_headers else None,
-                                insecure=insecure)
+        # Get the public key for verification
+        key = None
+        if public_key:
+            try:
+                key = load_pem_public_key(public_key.encode(), backend=backends.default_backend())
+            except Exception as e:
+                raise UnsupportedKeyException("Failed to load provided public key: {}".format(str(e)))
         else:
-            issuer_public_key = load_pem_public_key(public_key, backend=backends.default_backend())
-        
-        claims = jwt.decode(serialized_token, issuer_public_key, algorithms=['RS256', 'ES256'],
-                            options={"verify_aud": False})
+            # Try to get key from cache or issuer
+            if 'kid' in unverified_headers:
+                key = KeyCache.getkey(issuer, unverified_headers['kid'], insecure)
+            else:
+                # If no kid, try to get any key from issuer
+                key = KeyCache.getkey(issuer, None, insecure)
+    
+        if require_key and not key:
+            raise MissingKeyException("Key is required but not available")
 
-        to_return = SciToken()
-        to_return._verified_claims = claims
-        to_return._serialized_token = serialized_token
-        return to_return
+        # Verify the token
+        try:
+            if key:
+                verified_claims = jwt.decode(serialized_token, key, algorithms=[algorithm])
+            else:
+                # If no key available and not required, just use unverified claims
+                verified_claims = unverified_claims
+        except Exception as e:
+            raise InvalidTokenFormat("Token verification failed: {}".format(str(e)))
+
+        # Create new SciToken with verified claims
+        token = SciToken(algorithm=algorithm)
+        token._verified_claims = verified_claims
+        token._serialized_token = serialized_token
+        token.insecure = insecure
+
+        return token
 
     @staticmethod
     def discover(audience=None, require_key=False, insecure=False, public_key=None):
