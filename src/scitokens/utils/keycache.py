@@ -497,15 +497,15 @@ class KeyCache(object):
         """
         Add a key or update an existing one in keycache
         """
-        pubkey = self.getkeyinfo(issuer, key_id, force_refresh=force_refresh)
-        if pubkey is None:
-            return None
-    
-        pubkey_pem = pubkey.public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo
-        )
-        return pubkey_pem
+        try:
+            # Use getkeyinfo which will download and cache the key if needed
+            # Set insecure=False by default for security
+            self.getkeyinfo(issuer, key_id, insecure=False, force_refresh=force_refresh)
+            return True
+        except Exception as ex:
+            logger = logging.getLogger("scitokens")
+            logger.error(f"Failed to add/update key {issuer} {key_id}: {str(ex)}")
+            return False
     
 
     def update_all_keys(self, force_refresh=False):
