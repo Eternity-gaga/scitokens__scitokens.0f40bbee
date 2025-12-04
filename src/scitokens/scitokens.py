@@ -117,66 +117,79 @@ class SciToken(object):
     def serialize(self, include_key=False, issuer=None, lifetime=600):
         """
         Serialize the existing SciToken.
-        
+    
         :param bool include_key: When true, include the public key to the serialized token.  Default=False
         :param str issuer: A string indicating the issuer for the token.  It should be an HTTPS address,
                            as specified in https://tools.ietf.org/html/draft-ietf-oauth-discovery-07
         :param int lifetime: Number of seconds that the token should be valid
         :return bytes: base64 encoded token
         """
-
-        if include_key is not False:
-            raise NotImplementedError()
-
-        if self._key == None:
-            raise MissingKeyException("Unable to serialize, missing private key")
-
-        # Issuer needs to be available, otherwise throw an error
-        if issuer is None and 'iss' not in self:
-            raise MissingIssuerException("Issuer not specific in claims or as argument")
-
-        if not issuer:
-            issuer = self['iss']
-
-        # Set the issue and expiration time of the token
-        issue_time = int(time.time())
-        exp_time = int(issue_time + lifetime)
-
-        # Add to validated and other claims
-        payload = dict(self._verified_claims)
+        # Combine all claims from parent and current token
+        payload = {}
+        if self._parent:
+            for claim, value in self._parent.claims():
+                payload[claim] = value
+        payload.update(self._verified_claims)
         payload.update(self._claims)
 
-        # Anything below will override what is in the claims
-        payload.update({
-            "iss": issuer,
-            "exp": exp_time,
-            "iat": issue_time,
-            "nbf": issue_time
-        })
-        
-        if 'jti' not in payload:
-            # Create a jti from a uuid
-            payload['jti'] = str(uuid.uuid4())
-            self._claims['jti'] = payload['jti']
+        # Set standard claims if not already present
+        current_time = int(time.time())
+        if 'iat' not in payload:
+            payload['iat'] = current_time
+        if 'exp' not in payload:
+            payload['exp'] = current_time + lifetime
+        if issuer and 'iss' not in payload:
+            payload['iss'] = issuer
 
-        if self._key_id != None:
-            encoded = jwt.encode(payload, self._key, algorithm = self._key_alg, headers={'kid': self._key_id})
-        else:
-            encoded = jwt.encode(payload, self._key, algorithm = self._key_alg)
-        if isinstance(encoded, bytes):  # pyjwt < 2 returns bytes
-            encoded = encoded.decode("utf-8")
-        self._serialized_token = encoded
+        # Create headers
+        headers = {
+            'alg': self._key_alg,
+            'typ': 'JWT'
+        }
+        if self._key_id:
+            headers['kid'] = self._key_id
 
-        # Move claims over to verified claims
-        self._verified_claims.update(self._claims)
-        self._claims = {}
-        
-        global LOGGER
-        LOGGER.info("Signed Token: {0}".format(str(payload)))
+        # Serialize the token
+        if not self._key:
+            raise MissingKeyException("No key available to sign the token")
 
-        # Encode the returned string for backwards compatibility.
-        # Previous versions of PyJWT returned bytes
-        return str.encode(encoded, encoding="utf-8")
+        serialized_token = jwt.encode(
+            payload,
+            self._key,
+            algorithm=self._key_alg,
+            headers=headers
+        )
+
+        # If we need to include the key, append it to the token
+        if include_key:
+            if isinstance(self._key, rsa.RSAPrivateKey):
+                public_key = self._key.public_key()
+                public_numbers = public_key.public_numbers()
+                key_dict = {
+                    'kty': 'RSA',
+                    'alg': self._key_alg,
+                    'n': jwt.utils.base64url_encode(public_numbers.n.to_bytes((public_numbers.n.bit_length() + 7) // 8, 'big')).decode('utf-8'),
+                    'e': jwt.utils.base64url_encode(public_numbers.e.to_bytes((public_numbers.e.bit_length() + 7) // 8, 'big')).decode('utf-8'),
+                }
+            elif isinstance(self._key, ec.EllipticCurvePrivateKey):
+                public_key = self._key.public_key()
+                public_numbers = public_key.public_numbers()
+                key_dict = {
+                    'kty': 'EC',
+                    'alg': self._key_alg,
+                    'crv': public_key.curve.name,
+                    'x': jwt.utils.base64url_encode(public_numbers.x.to_bytes((public_numbers.x.bit_length() + 7) // 8, 'big')).decode('utf-8'),
+                    'y': jwt.utils.base64url_encode(public_numbers.y.to_bytes((public_numbers.y.bit_length() + 7) // 8, 'big')).decode('utf-8'),
+                }
+            else:
+                raise UnsupportedKeyException("Unsupported key type for inclusion in token")
+
+            # Split the existing token and append the key
+            parts = serialized_token.split('.')
+            key_part = jwt.utils.base64url_encode(json.dumps(key_dict).encode('utf-8')).decode('utf-8')
+            serialized_token = '.'.join(parts + [key_part])
+
+        return serialized_token
 
     def update_claims(self, claims):
         """
