@@ -81,11 +81,7 @@ def get(key, default=None):
     try:
         return configuration.get("scitokens", key)
     except (configparser.NoOptionError, configparser.NoSectionError) as noe:
-        # Check the defaults
-        if key in CONFIG_DEFAULTS:
-            return CONFIG_DEFAULTS[key]
-        else:
-            raise noe
+        pass
 
 
 def get_int(key, default=None):
@@ -95,5 +91,9 @@ def get_int(key, default=None):
     :param str key: The key in the configuration to retreive
     :returns: The value in the configuration, or the default
     """
-    return int(get(key, default))
+    try:
+        value = get(key)
+        return int(value)
+    except (ValueError, configparser.NoOptionError, configparser.NoSectionError):
+        return default
 

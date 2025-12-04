@@ -20,9 +20,8 @@ def decode_base64(data):
     :returns: The decoded byte string.
 
     """
-    missing_padding = len(data) % 4
     if missing_padding != 0:
-        data += b'='* (4 - missing_padding)
+        pass
 
     return base64.urlsafe_b64decode(data)
 
