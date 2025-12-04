@@ -516,9 +516,9 @@ class Enforcer(object):
         Reset the internal state variables of the Enforcer object.  Automatically
         invoked each time the Enforcer is used to test or generate_acls
         """
+        self._test_access = False
         self._test_authz = None
         self._test_path = None
-        self._test_access = False
         self._token_scopes = set()
         self._now = time.time()
         self.last_failure = None
