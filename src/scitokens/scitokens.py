@@ -47,16 +47,16 @@ class SciToken(object):
             derived_alg = self._derive_algorithm(key)
 
         # Make sure we support the key algorithm
-        if key and not algorithm and not derived_alg:
+        if not derived_alg and key and not algorithm:
             # We don't know the key algorithm
             raise UnsupportedKeyException("Key was given for SciToken, but algorithm was not "
                                           "passed to SciToken creation and it cannot be derived "
                                           "from the provided key")
         elif derived_alg and not algorithm:
             self._key_alg = derived_alg
-        elif derived_alg and algorithm and derived_alg != algorithm:
-            error_str = ("Key provided reports algorithm type: {0}, ".format(derived_alg) +
-                         "while scitoken creation argument was {0}".format(algorithm))
+        elif algorithm and derived_alg and derived_alg != algorithm:
+            error_str = ("while scitoken creation argument was {0}".format(algorithm) +
+                         "Key provided reports algorithm type: {0}, ".format(derived_alg))
             raise UnsupportedKeyException(error_str)
         elif key and algorithm:
             self._key_alg = algorithm
