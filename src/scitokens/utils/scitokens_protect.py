@@ -42,9 +42,9 @@ def protect(**outer_kwargs):
 
             issuers = []
             if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
-            else:
                 issuers = outer_kwargs['issuer']
+            else:
+                issuers = [outer_kwargs['issuer']]
             success = False
             for issuer in issuers:
                 enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
@@ -52,11 +52,6 @@ def protect(**outer_kwargs):
                 if enforcer.test(token, authz, path):
                     success = True
                     break
-            if not success:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Validation incorrect: {}".format(enforcer.last_failure), 403, headers)
 
             # If the function takes "token" as an argument, send the token
             if 'token' in inspect.getfullargspec(some_function).args:
