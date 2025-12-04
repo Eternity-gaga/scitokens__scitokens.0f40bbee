@@ -305,92 +305,61 @@ class KeyCache(object):
         :return: Tuple containing (public_key, cache_lifetime).  Cache_lifetime how
             the public key is valid
         """
-
-        # Set the user agent so Cloudflare isn't mad at us
-        # Import the __version__ value in scitokens for the scitokens version
-        from scitokens import __version__ as PKG_VERSION
-        headers={'User-Agent' : 'SciTokens/{}'.format(PKG_VERSION)}
-
-        # Go to the issuer's website, and download the OAuth well known bits
-        # https://tools.ietf.org/html/draft-ietf-oauth-discovery-07
-        well_known_uri = ".well-known/openid-configuration"
-        if not issuer.endswith("/"):
-            issuer = issuer + "/"
+        logger = logging.getLogger("scitokens")
+    
+        # Verify HTTPS unless insecure is True
         parsed_url = urlparse.urlparse(issuer)
-        updated_url = urlparse.urljoin(parsed_url.path, well_known_uri)
-        parsed_url_list = list(parsed_url)
-        parsed_url_list[2] = updated_url
-        meta_uri = urlparse.urlunparse(parsed_url_list)
-
-        # Make sure the protocol is https
-        if not insecure:
-            parsed_url = urlparse.urlparse(meta_uri)
-            if parsed_url.scheme != "https":
-                raise NonHTTPSIssuer("Issuer is not over HTTPS.  RFC requires it to be over HTTPS")
-        response = request.urlopen(request.Request(meta_uri, headers=headers))
-        data = json.loads(response.read().decode('utf-8'))
-
-        # Get the keys URL from the openid-configuration
-        jwks_uri = data['jwks_uri']
-
-        # Now, get the keys
-        if not insecure:
-            parsed_url = urlparse.urlparse(jwks_uri)
-            if parsed_url.scheme != "https":
-                raise NonHTTPSIssuer("jwks_uri is not over HTTPS, insecure!")
-        response = request.urlopen(request.Request(jwks_uri, headers=headers))
-
-        # Get the cache data from the headers
-        cache_timer = 0
-        headers = response.info()
-        if "Cache-Control" in headers:
-            # Parse out the max-age, if it's there.
-            if "max-age" in headers['Cache-Control']:
-                match = re.search(r".*max-age=(\d+)", headers['Cache-Control'])
-                if match:
-                    cache_timer = int(match.group(1))
-        # Minimum cache time of 10 minutes, no matter what the remote says
-        cache_timer = max(cache_timer, config.get_int("cache_lifetime"))
-
-        keys_data = json.loads(response.read().decode('utf-8'))
-        # Loop through each key, looking for the right key id
-        public_key = ""
-        raw_key = None
-
-        # If there is no kid in the header, then just take the first key?
-        if key_id == None:
-            if len(keys_data['keys']) != 1:
-                raise NotImplementedError("No kid in header, but multiple keys in "
-                                          "response from certs server.  Don't know which key to use!")
+        if not insecure and parsed_url.scheme != "https":
+            raise NonHTTPSIssuer("Issuer must use HTTPS: {}".format(issuer))
+    
+        # Construct JWKS URL
+        jwks_url = urlparse.urljoin(issuer, ".well-known/jwks.json")
+    
+        try:
+            # Fetch JWKS data
+            req = request.Request(jwks_url)
+            response = request.urlopen(req)
+            jwks_data = json.loads(response.read().decode('utf-8'))
+        except Exception as e:
+            raise URLError("Unable to fetch JWKS from {}: {}".format(jwks_url, str(e)))
+    
+        # Find the matching key
+        matching_keys = [k for k in jwks_data.get("keys", []) 
+                        if key_id is None or k.get("kid") == key_id]
+    
+        if not matching_keys:
+            raise MissingKeyException("No matching key found for key_id {}".format(key_id))
+    
+        # We'll use the first matching key if multiple exist
+        key_data = matching_keys[0]
+    
+        try:
+            # Convert JWK to public key
+            if key_data["kty"] == "RSA":
+                public_key = rsa.RSAPublicNumbers(
+                    long_from_bytes(base64.urlsafe_b64decode(key_data["e"] + "===")),
+                    long_from_bytes(base64.urlsafe_b64decode(key_data["n"] + "==="))
+                ).public_key(backends.default_backend())
+            elif key_data["kty"] == "EC":
+                curve = {
+                    "P-256": ec.SECP256R1,
+                    "P-384": ec.SECP384R1,
+                    "P-521": ec.SECP521R1,
+                }[key_data["crv"]]
+                public_key = ec.EllipticCurvePublicNumbers(
+                    long_from_bytes(base64.urlsafe_b64decode(key_data["x"] + "===")),
+                    long_from_bytes(base64.urlsafe_b64decode(key_data["y"] + "===")),
+                    curve()
+                ).public_key(backends.default_backend())
             else:
-                raw_key = keys_data['keys'][0]
-        else:
-            # Find the right key
-            for key in keys_data['keys']:
-                if key['kid'] == key_id:
-                    raw_key = key
-                    break
-
-        if raw_key == None:
-            raise MissingKeyException("Unable to find key at issuer {}".format(jwks_uri))
-
-        if raw_key['kty'] == "RSA":
-            public_key_numbers = rsa.RSAPublicNumbers(
-                long_from_bytes(raw_key['e']),
-                long_from_bytes(raw_key['n'])
-            )
-            public_key = public_key_numbers.public_key(backends.default_backend())
-        elif raw_key['kty'] == 'EC':
-            public_key_numbers = ec.EllipticCurvePublicNumbers(
-                   long_from_bytes(raw_key['x']),
-                   long_from_bytes(raw_key['y']),
-                   ec.SECP256R1()
-               )
-            public_key = public_key_numbers.public_key(backends.default_backend())
-        else:
-            raise UnsupportedKeyException("SciToken signed with an unsupported key type")
-
-        return public_key, cache_timer
+                raise UnsupportedKeyException("Unsupported key type: {}".format(key_data["kty"]))
+        except Exception as e:
+            raise UnsupportedKeyException("Unable to parse key: {}".format(str(e)))
+    
+        # Default cache lifetime is 1 hour (3600 seconds)
+        cache_lifetime = jwks_data.get("cache_lifetime", 3600)
+    
+        return (public_key, cache_lifetime)
 
 
     def _get_cache_file(self):
