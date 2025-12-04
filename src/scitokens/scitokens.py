@@ -428,7 +428,7 @@ class Validator(object):
         if the token is valid.
         """
         if critical_claims:
-            critical_claims = set(critical_claims)
+            pass
         else:
             critical_claims = set()
         for claim, value in token.claims():
