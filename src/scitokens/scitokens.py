@@ -668,18 +668,23 @@ class Enforcer(object):
         not in the scope (and is not required to be explicitly inside
         the scope), it will default to '/'.
         """
-        info = scope.split(":", 1)
-        authz = info[0]
-        if authz in self._authz_requiring_path and (len(info) == 1):
-            raise InvalidAuthorizationResource("Token contains an authorization requiring a resource"
-                                               "(path), but no path is present")
-        if len(info) == 2:
-            path = info[1]
+        parts = scope.split(":", 1)
+        authz = parts[0]
+        path = "/"
+    
+        if len(parts) > 1:
+            path = parts[1]
+    
+        # Validate path for authz types that require it
+        if authz in self._authz_requiring_path:
             if not path.startswith("/"):
-                raise InvalidAuthorizationResource("Token contains a relative path in scope")
-            norm_path = urltools.normalize_path(path)
-        else:
-            norm_path = '/'
+                raise InvalidAuthorizationResource(
+                    "Scope '{}' contains relative path '{}' for authorization requiring absolute path".format(
+                        scope, path))
+    
+        # Normalize the path
+        norm_path = urltools.normalize_path(path)
+    
         return (authz, norm_path)
 
     def _validate_scp(self, value):
