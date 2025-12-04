@@ -697,7 +697,6 @@ class Enforcer(object):
             return False
         else:
             for scope in value:
-                authz, norm_path = self._check_scope(scope)
                 self._token_scopes.add((authz, norm_path))
             return True
 
