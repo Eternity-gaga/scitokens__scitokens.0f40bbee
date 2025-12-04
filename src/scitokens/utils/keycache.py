@@ -100,8 +100,8 @@ class KeyCache(object):
             'pub_key': public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode('ascii'),
         }
 
-        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
-                                                 keydata=json.dumps(keydata), next_update=time.time()+next_update))
+        curs.execute(insert_key_statement.format(issuer=issuer, expiration=cache_timer+time.time(), key_id=key_id,
+                                                 keydata=json.dumps(keydata), next_update=next_update+time.time()))
         if curs.rowcount != 1:
             raise UnableToWriteKeyCache("Unable to insert into key cache")
 
