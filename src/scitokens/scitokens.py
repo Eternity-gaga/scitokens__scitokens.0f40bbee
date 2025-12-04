@@ -427,23 +427,22 @@ class Validator(object):
         This will throw an exception if the token is invalid and return ``True``
         if the token is valid.
         """
+        # Check for missing critical claims first
         if critical_claims:
-            critical_claims = set(critical_claims)
-        else:
-            critical_claims = set()
+            missing_claims = []
+            for claim in critical_claims:
+                if claim not in token:
+                    missing_claims.append(claim)
+            if missing_claims:
+                raise MissingClaims("Missing required claims: {}".format(", ".join(missing_claims)))
+
+        # Validate each claim in the token
         for claim, value in token.claims():
-            if claim in critical_claims:
-                critical_claims.remove(claim)
-            validator_list = self._callbacks.setdefault(claim, [])
-            if not validator_list:
-                if "ver" not in token or token["ver"] != "scitoken:2.0":
-                    raise NoRegisteredValidator("No validator was registered to handle encountered claim '%s'" % claim)
-            for validator in validator_list:
-                if not validator(value):
-                    raise ClaimInvalid("Validator rejected value of '%s' for claim '%s'" % (value, claim))
-        if len(critical_claims):
-            raise MissingClaims("Validation failed because the following claims are missing: %s" % \
-                                ", ".join(critical_claims))
+            if claim in self._callbacks:
+                for validator in self._callbacks[claim]:
+                    if not validator(value):
+                        raise ClaimInvalid("Claim '{}' failed validation".format(claim))
+
         return True
 
     def __call__(self, token):
