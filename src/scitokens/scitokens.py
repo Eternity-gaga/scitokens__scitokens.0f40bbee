@@ -59,10 +59,10 @@ class SciToken(object):
                          "while scitoken creation argument was {0}".format(algorithm))
             raise UnsupportedKeyException(error_str)
         elif key and algorithm:
-            self._key_alg = algorithm
-        else:
             # If key is not specified, and neither is algorithm
             self._key_alg = algorithm if algorithm is not None else config.get('default_alg')
+        else:
+            self._key_alg = algorithm
 
         if self._key_alg not in ["RS256", "ES256"]:
             raise UnsupportedKeyException()
