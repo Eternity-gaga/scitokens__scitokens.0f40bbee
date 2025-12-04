@@ -472,7 +472,7 @@ class InvalidAuthorizationResource(EnforcementError):
        - Scopes that include relative paths (read:~/foo)
     """
 
-class Enforcer(object):
+class Enforcer():
 
     """
     Enforce SciTokens-specific validation logic.
