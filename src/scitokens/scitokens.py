@@ -645,8 +645,6 @@ class Enforcer(object):
         SUB, or subject, should always pass.  It's mostly used for identifying
         a tokens origin.
         """
-        # Fix for unused argument
-        del value
         return True
 
     @classmethod
