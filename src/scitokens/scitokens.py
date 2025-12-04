@@ -683,13 +683,23 @@ class Enforcer(object):
         return (authz, norm_path)
 
     def _validate_scp(self, value):
+        """Validate the scp (scope) claim in the token.
+    
+        Args:
+            value: The value of the scp claim (should be a list of strings)
+    
+        Returns:
+            bool: True if validation passes, False otherwise
+        """
         if not isinstance(value, list):
-            value = [value]
+            raise InvalidAuthorizationResource("scp is invalid. Must be a list of strings")
+    
         if self._test_access:
             if not self._test_path:
                 norm_requested_path = '/'
             else:
                 norm_requested_path = urltools.normalize_path(self._test_path)
+        
             for scope in value:
                 authz, norm_path = self._check_scope(scope)
                 if (self._test_authz == authz) and norm_requested_path.startswith(norm_path):
