@@ -588,7 +588,17 @@ class Enforcer(object):
         return nbf < self._now
 
     def _validate_iss(self, value):
-        return self._issuer == value
+        """Validate the issuer claim matches the expected issuer"""
+        # Compare the token's issuer with our expected issuer
+        # Normalize URLs if needed (case insensitive comparison for scheme/host)
+        try:
+            # If issuers are URLs, compare normalized versions
+            parsed_expected = urltools.normalize_url(self._issuer)
+            parsed_value = urltools.normalize_url(value)
+            return parsed_expected == parsed_value
+        except (ValueError, AttributeError):
+            # If not URLs or normalization fails, do simple string comparison
+            return str(self._issuer) == str(value)
 
     def _validate_iat(self, value):
         return float(value) < self._now
