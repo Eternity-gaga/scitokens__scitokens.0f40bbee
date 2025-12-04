@@ -102,8 +102,6 @@ class KeyCache(object):
 
         curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
                                                  keydata=json.dumps(keydata), next_update=time.time()+next_update))
-        if curs.rowcount != 1:
-            raise UnableToWriteKeyCache("Unable to insert into key cache")
 
     def _parse_key_data(self, issuer, kid, keydata):
         """
@@ -201,7 +199,8 @@ class KeyCache(object):
         return public_key
 
 
-    def getkeyinfo(self, issuer, key_id=None, insecure=False, force_refresh=False, cache_retry_interval=300):
+    def getkeyinfo(self, issuer, key_id=None, insecure=False, force_refresh=
+        False, cache_retry_interval=300):
         """
         Get the key information
 
@@ -210,82 +209,63 @@ class KeyCache(object):
         :param bool insecure: Whether insecure methods are acceptable (defaults to False).
         :returns: None if no key is found.  Else, returns the public key
         """
-        # Setup log configuration
         logger = logging.getLogger("scitokens")
-        
-        # Check the sql database
-        key_query = ("SELECT * FROM keycache WHERE "
-                     "issuer = '{issuer}'")
-        if key_id != None:
-            key_query += " AND key_id = '{key_id}'"
-        row = None
+    
+        # If we don't have a cache location, we can't proceed
+        if self.cache_location is None:
+            if force_refresh:
+                try:
+                    return self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
+                except Exception:
+                    return None
+            else:
+                return None
+    
         try:
             conn = sqlite3.connect(self.cache_location)
             conn.row_factory = sqlite3.Row
             curs = conn.cursor()
-            curs.execute(key_query.format(issuer=issuer, key_id=key_id))
-            row = curs.fetchone()
-            conn.commit()
+        
+            # Look for the key in the cache
+            if key_id is None:
+                curs.execute("SELECT * FROM keycache WHERE issuer = ?", (issuer,))
+            else:
+                curs.execute("SELECT * FROM keycache WHERE issuer = ? AND key_id = ?", (issuer, key_id))
+        
+            key_info = curs.fetchone()
             conn.close()
+        
+            # If we found a key in the cache
+            if key_info is not None:
+                # Check if it's a negative cache entry (empty keydata)
+                if not key_info['keydata']:
+                    if force_refresh or key_info['next_update'] <= time.time():
+                        return self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
+                    else:
+                        return None
+            
+                # Check if the key is still valid
+                if not force_refresh and self._check_validity(key_info):
+                    # Parse and return the key
+                    keydata = self._parse_key_data(issuer, key_id, key_info['keydata'])
+                    if keydata is None:
+                        return None
+                    try:
+                        return load_pem_public_key(keydata.encode('ascii'), backend=backends.default_backend())
+                    except Exception as ex:
+                        logger.error("Unable to load public key from cache: {}".format(ex))
+                        return None
+        
+            # If we get here, either the key wasn't found or it's expired
+            try:
+                return self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
+            except Exception as ex:
+                logger.error("Unable to get key: {}".format(ex))
+                return None
+            
         except Exception as ex:
-            logger.error(f'Keycache file is immutable. Detailed error: {ex}')
-
-        if row != None:
-            # Check if record is negative cache
-            if row['keydata'] == '':
-                # Negative Cache Handling
-                if not force_refresh and row['next_update'] > time.time():
-                    logger.warning("Retry in {} seconds".format(int(row['next_update'] - time.time())))
-                    return None
-                else:
-                    # Force refresh or cache_retry_interval is over
-                    self._delete_cache_entry(row['issuer'], row['key_id'])
-                    row = None
-                    
-            # If it's time to update the key, but the key is still valid
-            if row and int(row['next_update']) < time.time() and self._check_validity(row):
-                # Try to update the key, but if it doesn't work, just return the saved one
-                try:
-                    # Get the public key, probably from a webserver
-                    public_key, cache_timer = self._get_issuer_publickey(issuer, key_id, insecure)
-
-                    # Get the sqllite connection again
-                    self.addkeyinfo(issuer, key_id, public_key, cache_timer)
-                    return public_key
-                except Exception as ex:
-                    logger.warning("Unable to get key triggered by next update: {0}".format(str(ex)))
-                    keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
-                    # Upgrade proof
-                    if keydata:
-                        return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
-
-            # If it's not time to update the key, but the key is still valid
-            elif row and self._check_validity(row):
-                # If force_refresh is set, then update the key
-                if force_refresh:
-                    public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
-
-                keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
-                if keydata:
-                    return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
-                
-                # If local key not valid, update the keycache
-                public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
-                return public_key
-
-
-            # If it's not time to update the key, and the key is not valid
-            elif row:
-
-                # Delete the row
-                # If it gets to this point, then there is a row for the key, but it's:
-                # - Not valid anymore
-                self._delete_cache_entry(row['issuer'], row['key_id'])
-                    # If key is a negative cache
-
-        # If it reaches here, then no key was found in the SQL
-        public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
-        return public_key
+            logger.error("Error accessing key cache: {}".format(ex))
+            return None
 
 
     @classmethod
@@ -293,11 +273,9 @@ class KeyCache(object):
         """
         Check the key to see if it has expired
         """
-        # Make sure the key hasn't expired
-        if key_info['expiration'] <= time.time():
-            return False
-        else:
-            return True
+        current_time = time.time()
+        expiration_time = key_info['expiration']
+        return current_time < expiration_time
 
     @staticmethod
     def _get_issuer_publickey(issuer, key_id=None, insecure=False):

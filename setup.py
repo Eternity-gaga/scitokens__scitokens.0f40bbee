@@ -14,19 +14,20 @@ this_directory = Path(__file__).parent
 long_description = (this_directory / "README.rst").read_text()
 
 
-def find_version(path, varname="__version__"):
+def find_version(path, varname='__version__'):
     """Parse the version metadata variable in the given file.
     """
-    with open(path, 'r') as fobj:
-        version_file = fobj.read()
+    with open(path, 'r', encoding='utf-8') as f:
+        version_file = f.read()
+    
     version_match = re.search(
-        r"^{0} = ['\"]([^'\"]*)['\"]".format(varname),
+        r"^{}\s*=\s*['\"]([^'\"]*)['\"]".format(varname),
         version_file,
-        re.M,
+        re.M
     )
     if version_match:
         return version_match.group(1)
-    raise RuntimeError("Unable to find version string.")
+    raise RuntimeError("Unable to find version string in {}".format(path))
 
 
 setuptools.setup(
