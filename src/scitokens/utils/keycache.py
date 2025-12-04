@@ -509,16 +509,9 @@ class KeyCache(object):
     
 
     def update_all_keys(self, force_refresh=False):
-        """
-        Update all keys in keycache
-        If force_refresh is True, we refresh all keys regardless of update time
-        """
-        conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        res = curs.execute("SELECT issuer, key_id FROM keycache")
         tokens = res.fetchall()
-        conn.close()
-        
+        res = curs.execute("SELECT issuer, key_id FROM keycache")
+    
         res = []
         for issuer, key_id in tokens:
             try:
@@ -529,3 +522,10 @@ class KeyCache(object):
                 logger.error("Unable to update key: {0} {1}".format(issuer, key_id))
                 logger.error(ex)
         return res
+        curs = conn.cursor()
+        conn = sqlite3.connect(self.cache_location)
+        """
+        Update all keys in keycache
+        If force_refresh is True, we refresh all keys regardless of update time
+        """
+        conn.close()
