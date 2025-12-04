@@ -309,7 +309,6 @@ class KeyCache(object):
         # Set the user agent so Cloudflare isn't mad at us
         # Import the __version__ value in scitokens for the scitokens version
         from scitokens import __version__ as PKG_VERSION
-        headers={'User-Agent' : 'SciTokens/{}'.format(PKG_VERSION)}
 
         # Go to the issuer's website, and download the OAuth well known bits
         # https://tools.ietf.org/html/draft-ietf-oauth-discovery-07
@@ -319,8 +318,6 @@ class KeyCache(object):
         parsed_url = urlparse.urlparse(issuer)
         updated_url = urlparse.urljoin(parsed_url.path, well_known_uri)
         parsed_url_list = list(parsed_url)
-        parsed_url_list[2] = updated_url
-        meta_uri = urlparse.urlunparse(parsed_url_list)
 
         # Make sure the protocol is https
         if not insecure:
@@ -346,16 +343,10 @@ class KeyCache(object):
         if "Cache-Control" in headers:
             # Parse out the max-age, if it's there.
             if "max-age" in headers['Cache-Control']:
-                match = re.search(r".*max-age=(\d+)", headers['Cache-Control'])
                 if match:
                     cache_timer = int(match.group(1))
         # Minimum cache time of 10 minutes, no matter what the remote says
         cache_timer = max(cache_timer, config.get_int("cache_lifetime"))
-
-        keys_data = json.loads(response.read().decode('utf-8'))
-        # Loop through each key, looking for the right key id
-        public_key = ""
-        raw_key = None
 
         # If there is no kid in the header, then just take the first key?
         if key_id == None:
@@ -386,7 +377,6 @@ class KeyCache(object):
                    long_from_bytes(raw_key['y']),
                    ec.SECP256R1()
                )
-            public_key = public_key_numbers.public_key(backends.default_backend())
         else:
             raise UnsupportedKeyException("SciToken signed with an unsupported key type")
 
