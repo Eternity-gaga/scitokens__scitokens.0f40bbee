@@ -465,13 +465,27 @@ class KeyCache(object):
         """
         List all keys in keycache
         """
-        conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        res = curs.execute("SELECT issuer, DATETIME(expiration, 'unixepoch'), key_id, keydata, DATETIME(next_update, 'unixepoch') FROM keycache")
-        tokens = res.fetchall()
-        
-        conn.close()
-        return tokens
+        keys = []
+        try:
+            conn = sqlite3.connect(self.cache_location)
+            conn.row_factory = sqlite3.Row
+            curs = conn.cursor()
+            curs.execute("SELECT * FROM keycache")
+            rows = curs.fetchall()
+            for row in rows:
+                key_info = {
+                    'issuer': row['issuer'],
+                    'expiration': row['expiration'],
+                    'key_id': row['key_id'],
+                    'keydata': row['keydata'],
+                    'next_update': row['next_update']
+                }
+                keys.append(key_info)
+            conn.close()
+        except Exception as ex:
+            logger = logging.getLogger("scitokens")
+            logger.error(f'Error listing keys from keycache: {ex}')
+        return keys
     
 
     def remove_key(self, issuer, key_id):
