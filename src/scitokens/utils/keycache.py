@@ -133,17 +133,15 @@ class KeyCache(object):
         """
         Delete a cache entry
         """
-        # Open the connection to the database
         try:
             conn = sqlite3.connect(self.cache_location)
             curs = conn.cursor()
-            curs.execute("DELETE FROM keycache WHERE issuer = '{}' AND key_id = '{}'".format(issuer,
-                        key_id))
+            curs.execute("DELETE FROM keycache WHERE issuer = ? AND key_id = ?", (issuer, key_id))
             conn.commit()
             conn.close()
         except Exception as ex:
             logger = logging.getLogger("scitokens")
-            logger.error(f'Keycache file is immutable. Detailed error: {ex}')
+            logger.error(f'Failed to delete cache entry. Error: {ex}')
      
             
     def _add_negative_cache_entry(self, issuer, key_id, cache_retry_interval):
