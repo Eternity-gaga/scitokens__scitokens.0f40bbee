@@ -48,7 +48,7 @@ class KeyCache(object):
     """
 
     def __init__(self):
-        # Check for the cache
+        """Initialize the KeyCache object by determining and storing the cache file location"""
         self.cache_location = self._get_cache_file()
 
     @staticmethod
