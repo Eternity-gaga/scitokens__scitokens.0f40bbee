@@ -15,60 +15,51 @@ import traceback
 import inspect
 
 def protect(**outer_kwargs):
-    def real_decorator(some_function):
-        @wraps(some_function)
-        def wrapper(*args, **kwargs):
-            if 'Authorization' not in request.headers:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("No Authentication Header", 401, headers)
-            bearer = request.headers.get("Authorization")
-            if len(bearer.split()) != 2:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Authentication header incorrect format", 401, headers)
-            serialized_token = bearer.split()[1]
+    """TODO: Implement this function"""
+    def decorator(f):
+        @wraps(f)
+        def wrapped(*args, **kwargs):
+            # Get the authorization header
+            auth_header = request.headers.get("Authorization", None)
+            if not auth_header:
+                return {"error": "No authorization header provided"}, 401
+            
+            # Extract the token from the header
+            if not auth_header.startswith("Bearer "):
+                return {"error": "Invalid authorization header"}, 401
+            token_str = auth_header[7:]
+            
             try:
-                token = scitokens.SciToken.deserialize(serialized_token, audience = outer_kwargs['audience'])
+                # Create validator and configure it
+                validator = scitokens.SciTokenValidator()
+                
+                if "audience" in outer_kwargs:
+                    validator.add_audience(outer_kwargs["audience"])
+                if "issuer" in outer_kwargs:
+                    validator.add_issuer(outer_kwargs["issuer"])
+                if "scope" in outer_kwargs:
+                    validator.add_required_scope(outer_kwargs["scope"])
+                
+                # Validate the token
+                token = validator.validate(token_str)
+                
+                # Check if the wrapped function accepts a token parameter
+                sig = inspect.signature(f)
+                if "token" in sig.parameters:
+                    kwargs["token"] = token
+                
+                return f(*args, **kwargs)
+            
+            except scitokens.utils.errors.SciTokensException as e:
+                return {"error": str(e)}, 401
             except Exception as e:
-                print(str(e))
                 traceback.print_exc()
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Unable to deserialize: %{}".format(str(e)), 401, headers)
-
-            issuers = []
-            if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
-            else:
-                issuers = outer_kwargs['issuer']
-            success = False
-            for issuer in issuers:
-                enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
-                authz, path = outer_kwargs['scope'].split(":")
-                if enforcer.test(token, authz, path):
-                    success = True
-                    break
-            if not success:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Validation incorrect: {}".format(enforcer.last_failure), 403, headers)
-
-            # If the function takes "token" as an argument, send the token
-            if 'token' in inspect.getfullargspec(some_function).args:
-                kwargs['token'] = token
-
-            return some_function(*args, **kwargs)
-        return wrapper
-    return real_decorator
+                return {"error": "Internal server error"}, 500
+        
+        return wrapped
+    return decorator
 
 @protect(aud="asdf")
 def stuff(blah, stuff, **kwargs):
-    print(blah)
-    print(stuff)
-    for key, value in kwargs.iteritems():
-        print("%s = %s" % (key, value))
+    """TODO: Implement this function"""
+    return f"Received blah: {blah}, stuff: {stuff}, token present: {'token' in kwargs}"
