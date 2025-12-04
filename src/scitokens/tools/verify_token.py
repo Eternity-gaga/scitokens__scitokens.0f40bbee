@@ -29,10 +29,8 @@ def main():
     """
     Given a serialized SciToken, verify it and return an error message in case of failure.
     """
-    args = add_args()
     stoken = None
     try:
-        stoken = scitokens.SciToken.deserialize(args.token[0])
 
         if args.verbose:
             print("Claims:")
