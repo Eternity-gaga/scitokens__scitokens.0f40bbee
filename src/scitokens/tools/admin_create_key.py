@@ -69,13 +69,7 @@ def main():
     
     
     if args.private_keyfile:
-        with open(args.private_keyfile, 'rb') as key_file:
-            private_key = serialization.load_pem_private_key(
-                key_file.read(),
-                password=None,
-                backend=default_backend()
-            )
-            public_key = private_key.public_key()
+        pass
     elif args.public_keyfile:
         # Check for conflicting arguments
         if args.jwks_private or args.pem_private:
