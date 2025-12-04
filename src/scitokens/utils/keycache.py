@@ -479,13 +479,12 @@ class KeyCache(object):
         Remove a specific key from keycache
         """
         conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        
+    
         res = curs.execute("SELECT * FROM keycache WHERE issuer = ? AND key_id = ?", [issuer, key_id])
         if res.fetchone() is None:
             conn.close()
             return False
-        
+    
         res = curs.execute("DELETE FROM keycache WHERE issuer = ? AND key_id = ?", [issuer, key_id])
         res = curs.fetchall()
         conn.commit()
