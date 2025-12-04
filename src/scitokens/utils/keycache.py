@@ -184,15 +184,8 @@ class KeyCache(object):
             raise ex
         except Exception as ex:
             logger.error("No key was found in keycache and unable to get key: {0}".format(str(ex)))
-            # Create negative cache
-            if not force_refresh:
-                # If NOT forced, create negative cache
-                try:
-                    self._add_negative_cache_entry(issuer, key_id, cache_retry_interval)
-                except Exception as ex:
-                    logger.error(ex)
             raise MissingKeyException(ex)
-        
+    
         # Separate download and add key to avoid keycache deadlocks
         try:
             self.addkeyinfo(issuer, key_id, public_key, cache_timer)
