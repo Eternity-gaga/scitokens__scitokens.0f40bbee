@@ -529,38 +529,6 @@ class Enforcer(object):
         """
         self._validator.add_validator(claim, validator)
 
-    def test(self, token, authz, path=None):
-        """
-        Test whether a given token has the requested permission within the
-        current enforcer context.
-        """
-        self._reset_state()
-        self._test_access = True
-
-        critical_claims = set(["scope"])
-        # Check for the older "scp" attribute
-        if 'scope' not in token and 'scp' in token:
-            critical_claims = set(["scp"])
-        
-        # In scitokens 2.0, some claims are required
-        if 'ver' in token and token['ver'] == "scitoken:2.0":
-            critical_claims.update(['aud', 'ver'])
-
-        if not path and (authz in self._authz_requiring_path):
-            raise InvalidPathError("Enforcer provided with an empty path.")
-        if path and not path.startswith("/"):
-            raise InvalidPathError("Enforcer was given an invalid relative path to test; absolute path required.")
-
-        self._test_path = path
-        self._test_authz = authz
-        self.last_failure = None
-        try:
-            self._validator.validate(token, critical_claims=critical_claims)
-        except ValidationFailure as validation_failure:
-            self.last_failure = str(validation_failure)
-            return False
-        return True
-
     def generate_acls(self, token):
         """
         Given a SciToken object and the expected issuer, return the valid ACLs.
@@ -681,44 +649,4 @@ class Enforcer(object):
         else:
             norm_path = '/'
         return (authz, norm_path)
-
-    def _validate_scp(self, value):
-        if not isinstance(value, list):
-            value = [value]
-        if self._test_access:
-            if not self._test_path:
-                norm_requested_path = '/'
-            else:
-                norm_requested_path = urltools.normalize_path(self._test_path)
-            for scope in value:
-                authz, norm_path = self._check_scope(scope)
-                if (self._test_authz == authz) and norm_requested_path.startswith(norm_path):
-                    return True
-            return False
-        else:
-            for scope in value:
-                authz, norm_path = self._check_scope(scope)
-                self._token_scopes.add((authz, norm_path))
-            return True
-
-    def _validate_scope(self, value):
-        if not isinstance(value, str):
-            raise InvalidAuthorizationResource("Scope is invalid.  Must be a space separated string")
-        if self._test_access:
-            if not self._test_path:
-                norm_requested_path = '/'
-            else:
-                norm_requested_path = urltools.normalize_path(self._test_path)
-            # Split on spaces
-            for scope in value.split(" "):
-                authz, norm_path = self._check_scope(scope)
-                if (self._test_authz == authz) and norm_requested_path.startswith(norm_path):
-                    return True
-            return False
-        else:
-            # Split on spaces
-            for scope in value.split(" "):
-                authz, norm_path = self._check_scope(scope)
-                self._token_scopes.add((authz, norm_path))
-            return True
 
