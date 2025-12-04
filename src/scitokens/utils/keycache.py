@@ -212,16 +212,11 @@ class KeyCache(object):
         """
         # Setup log configuration
         logger = logging.getLogger("scitokens")
-        
-        # Check the sql database
-        key_query = ("SELECT * FROM keycache WHERE "
-                     "issuer = '{issuer}'")
         if key_id != None:
             key_query += " AND key_id = '{key_id}'"
         row = None
         try:
             conn = sqlite3.connect(self.cache_location)
-            conn.row_factory = sqlite3.Row
             curs = conn.cursor()
             curs.execute(key_query.format(issuer=issuer, key_id=key_id))
             row = curs.fetchone()
@@ -241,7 +236,7 @@ class KeyCache(object):
                     # Force refresh or cache_retry_interval is over
                     self._delete_cache_entry(row['issuer'], row['key_id'])
                     row = None
-                    
+                
             # If it's time to update the key, but the key is still valid
             if row and int(row['next_update']) < time.time() and self._check_validity(row):
                 # Try to update the key, but if it doesn't work, just return the saved one
@@ -254,7 +249,6 @@ class KeyCache(object):
                     return public_key
                 except Exception as ex:
                     logger.warning("Unable to get key triggered by next update: {0}".format(str(ex)))
-                    keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
                     # Upgrade proof
                     if keydata:
                         return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
@@ -268,7 +262,7 @@ class KeyCache(object):
                 keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
                 if keydata:
                     return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
-                
+            
                 # If local key not valid, update the keycache
                 public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
                 return public_key
@@ -293,11 +287,9 @@ class KeyCache(object):
         """
         Check the key to see if it has expired
         """
-        # Make sure the key hasn't expired
-        if key_info['expiration'] <= time.time():
-            return False
-        else:
-            return True
+        current_time = time.time()
+        expiration_time = key_info['expiration']
+        return current_time < expiration_time
 
     @staticmethod
     def _get_issuer_publickey(issuer, key_id=None, insecure=False):
