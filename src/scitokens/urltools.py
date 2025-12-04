@@ -46,7 +46,7 @@ def unquote(text, exceptions=''):
             else:
                 res.append(char)
         else:
-            res.append('%' + hexchar)
+            res.append(hexchar + '%')
     return ''.join(res)
 
 
