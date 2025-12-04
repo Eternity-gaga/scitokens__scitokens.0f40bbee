@@ -442,23 +442,25 @@ class KeyCache(object):
         """
         Create a simple flat sqllite cache
         """
-        conn = sqlite3.connect(sql_file)
-        curs = conn.cursor()
-
-        # Create cache table
-        curs.execute ("CREATE TABLE keycache ("
-                      "issuer text NOT NULL,"
-                      "expiration integer NOT NULL,"
-                      "key_id text,"
-                      "keydata text NOT NULL,"
-                      "next_update integer NOT NULL,"
-                      "PRIMARY KEY (issuer, key_id))")
-        # Save (commit) the changes
-        conn.commit()
-
-        # We can also close the connection if we are done with it.
-        # Just be sure any changes have been committed or they will be lost.
-        conn.close()
+        try:
+            conn = sqlite3.connect(sql_file)
+            curs = conn.cursor()
+            curs.execute("""
+                CREATE TABLE keycache (
+                    issuer TEXT,
+                    expiration REAL,
+                    key_id TEXT,
+                    keydata TEXT,
+                    next_update REAL,
+                    PRIMARY KEY (issuer, key_id)
+                )
+            """)
+            conn.commit()
+            conn.close()
+        except Exception as ex:
+            logger = logging.getLogger("scitokens")
+            logger.error(f"Unable to initialize key cache database: {ex}")
+            raise UnableToCreateCache(f"Could not create key cache database: {ex}")
 
 
     def list_keys(self):
