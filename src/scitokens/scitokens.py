@@ -447,6 +447,19 @@ class Validator(object):
         return True
 
     def __call__(self, token):
+        """Validate the token by calling the validator directly.
+    
+        This provides a shorthand for validator.validate(token).
+    
+        Args:
+            token: The SciToken to validate
+        
+        Returns:
+            bool: True if validation succeeds
+        
+        Raises:
+            ValidationFailure: If validation fails
+        """
         return self.validate(token)
 
 
