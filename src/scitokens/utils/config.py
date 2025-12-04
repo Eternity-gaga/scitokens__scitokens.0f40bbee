@@ -81,11 +81,7 @@ def get(key, default=None):
     try:
         return configuration.get("scitokens", key)
     except (configparser.NoOptionError, configparser.NoSectionError) as noe:
-        # Check the defaults
-        if key in CONFIG_DEFAULTS:
-            return CONFIG_DEFAULTS[key]
-        else:
-            raise noe
+        pass
 
 
 def get_int(key, default=None):
