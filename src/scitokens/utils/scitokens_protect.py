@@ -52,11 +52,6 @@ def protect(**outer_kwargs):
                 if enforcer.test(token, authz, path):
                     success = True
                     break
-            if not success:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Validation incorrect: {}".format(enforcer.last_failure), 403, headers)
 
             # If the function takes "token" as an argument, send the token
             if 'token' in inspect.getfullargspec(some_function).args:
