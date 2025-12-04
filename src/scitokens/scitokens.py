@@ -223,10 +223,7 @@ class SciToken(object):
         if claim in self._claims:
             del self._claims[claim]
             deleted = True
-        if claim in self._verified_claims:
-            del self._verified_claims[claim]
-            deleted = True
-        
+    
         if deleted:
             return
         else:
