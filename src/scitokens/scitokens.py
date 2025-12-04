@@ -473,7 +473,6 @@ class InvalidAuthorizationResource(EnforcementError):
     """
 
 class Enforcer(object):
-
     """
     Enforce SciTokens-specific validation logic.
 
@@ -481,244 +480,137 @@ class Enforcer(object):
 
     This class is NOT thread safe; a separate object is needed for every thread.
     """
-
-    _authz_requiring_path = set(["read", "write"])
-
-    # An array of versions of scitokens that we understand and can enforce
-    _versions_understood = [ 1, "scitoken:2.0" ]
+    _authz_requiring_path = set(['read', 'write'])
+    _versions_understood = [1, 'scitoken:2.0']
 
     def __init__(self, issuer, audience=None):
         self._issuer = issuer
-        self.last_failure = None
-        if not self._issuer:
-            raise EnforcementError("Issuer must be specified.")
         self._audience = audience
-        self._test_access = False
-        self._test_authz = None
-        self._test_path = None
-        self._token_scopes = set()
-        self._now = 0
         self._validator = Validator()
+        self._reset_state()
+        
+        # Add standard validators
         self._validator.add_validator("exp", self._validate_exp)
         self._validator.add_validator("nbf", self._validate_nbf)
         self._validator.add_validator("iss", self._validate_iss)
         self._validator.add_validator("iat", self._validate_iat)
         self._validator.add_validator("aud", self._validate_aud)
-        self._validator.add_validator("scp", self._validate_scp)
-        self._validator.add_validator("scope", self._validate_scope)
-        self._validator.add_validator("jti", self._validate_jti)
-        self._validator.add_validator("sub", self._validate_sub)
         self._validator.add_validator("ver", self._validate_ver)
         self._validator.add_validator("opt", self._validate_opt)
+        self._validator.add_validator("sub", self._validate_sub)
+        self._validator.add_validator("jti", self._validate_jti)
+        self._validator.add_validator("scp", self._validate_scp)
+        self._validator.add_validator("scope", self._validate_scope)
 
     def _reset_state(self):
-        """
-        Reset the internal state variables of the Enforcer object.  Automatically
-        invoked each time the Enforcer is used to test or generate_acls
-        """
-        self._test_authz = None
-        self._test_path = None
-        self._test_access = False
-        self._token_scopes = set()
-        self._now = time.time()
-        self.last_failure = None
+        self._acls = set()
+        self._validated = False
 
     def add_validator(self, claim, validator):
-        """
-        Add a user-defined validator in addition to the default enforcer logic.
-        """
         self._validator.add_validator(claim, validator)
 
     def test(self, token, authz, path=None):
-        """
-        Test whether a given token has the requested permission within the
-        current enforcer context.
-        """
-        self._reset_state()
-        self._test_access = True
-
-        critical_claims = set(["scope"])
-        # Check for the older "scp" attribute
-        if 'scope' not in token and 'scp' in token:
-            critical_claims = set(["scp"])
+        if not self._validated:
+            self._validator.validate(token)
+            self._acls = self.generate_acls(token)
+            self._validated = True
         
-        # In scitokens 2.0, some claims are required
-        if 'ver' in token and token['ver'] == "scitoken:2.0":
-            critical_claims.update(['aud', 'ver'])
-
-        if not path and (authz in self._authz_requiring_path):
-            raise InvalidPathError("Enforcer provided with an empty path.")
-        if path and not path.startswith("/"):
-            raise InvalidPathError("Enforcer was given an invalid relative path to test; absolute path required.")
-
-        self._test_path = path
-        self._test_authz = authz
-        self.last_failure = None
-        try:
-            self._validator.validate(token, critical_claims=critical_claims)
-        except ValidationFailure as validation_failure:
-            self.last_failure = str(validation_failure)
-            return False
-        return True
+        if path and not path.startswith('/'):
+            raise InvalidPathError("Test path must be absolute")
+            
+        test_path = path if path else '/'
+        return (authz, test_path) in self._acls
 
     def generate_acls(self, token):
-        """
-        Given a SciToken object and the expected issuer, return the valid ACLs.
-        """
-        self._reset_state()
-
-        critical_claims = set(["scope"])
-        # Check for the older "scp" attribute
-        if 'scope' not in token and 'scp' in token:
-            critical_claims = set(["scp"])
-
-        try:
-            self._validator.validate(token, critical_claims=critical_claims)
-        except ValidationFailure as verify_fail:
-            self.last_failure = str(verify_fail)
-            raise
-        return list(self._token_scopes)
+        acls = set()
+        
+        # Handle both 'scope' and 'scp' claims
+        scope_claims = []
+        if 'scope' in token:
+            scope_claims.extend(token['scope'].split())
+        if 'scp' in token:
+            if isinstance(token['scp'], str):
+                scope_claims.extend(token['scp'].split())
+            elif isinstance(token['scp'], list):
+                scope_claims.extend(token['scp'])
+        
+        for scope in scope_claims:
+            try:
+                authz, path = self._check_scope(scope)
+                acls.add((authz, path))
+            except InvalidAuthorizationResource:
+                continue
+                
+        return acls
 
     def _validate_exp(self, value):
-        exp = float(value)
-        return exp >= self._now
+        return int(value) > time.time()
 
     def _validate_nbf(self, value):
-        nbf = float(value)
-        return nbf < self._now
+        return int(value) <= time.time()
 
     def _validate_iss(self, value):
-        return self._issuer == value
+        return value == self._issuer
 
     def _validate_iat(self, value):
-        return float(value) < self._now
+        return int(value) <= time.time()
 
     def _validate_aud(self, value):
-        if not self._audience:
-            return False
-        elif self._audience == "ANY":
-            return False
-
-        # Convert the value and self._audience both to sets
-        # Then perform set intersection
-        values = []
-        if not isinstance(value, list):
-            values = [value]
-        else:
-            values = value
-        set_value = set(values)
-
-        # Check if "ANY" is in the set_value, and always accept if that is true
-        if "ANY" in set_value:
+        if self._audience is None:
             return True
-
-        audiences = []
-        if not isinstance(self._audience, list):
-            audiences = [self._audience]
-        else:
-            audiences = self._audience
-        set_aud = set(audiences)
-        if len(set_value.intersection(set_aud)) > 0:
-            return True
-        else:
-            return False
-
+        if isinstance(value, str):
+            return value == self._audience
+        elif isinstance(value, list):
+            return self._audience in value
+        return False
 
     def _validate_ver(self, value):
-        if value in self._versions_understood:
-            return True
-        else:
-            return False
+        return value in self._versions_understood
 
     @classmethod
     def _validate_opt(self, value):
-        """
-        Opt is optional information.  We don't know what's in there, so just
-        return true.
-        """
-        del value
         return True
 
     @classmethod
     def _validate_sub(self, value):
-        """
-        SUB, or subject, should always pass.  It's mostly used for identifying
-        a tokens origin.
-        """
-        # Fix for unused argument
-        del value
         return True
 
     @classmethod
     def _validate_jti(self, value):
-        """
-        JTI, or json token id, should always pass.  It's mostly used for logging
-        and auditing.
-        """
-        global LOGGER
-        LOGGER.info("Validating SciToken with jti: {0}".format(value))
         return True
 
     def _check_scope(self, scope):
-        """
-        Given a scope, make sure it contains a resource
-        for scope types that require resources.
-
-        Returns a tuple of the (authz, path).  If path is
-        not in the scope (and is not required to be explicitly inside
-        the scope), it will default to '/'.
-        """
-        info = scope.split(":", 1)
-        authz = info[0]
-        if authz in self._authz_requiring_path and (len(info) == 1):
-            raise InvalidAuthorizationResource("Token contains an authorization requiring a resource"
-                                               "(path), but no path is present")
-        if len(info) == 2:
-            path = info[1]
-            if not path.startswith("/"):
-                raise InvalidAuthorizationResource("Token contains a relative path in scope")
-            norm_path = urltools.normalize_path(path)
-        else:
-            norm_path = '/'
-        return (authz, norm_path)
+        parts = scope.split(':', 1)
+        authz = parts[0]
+        
+        if len(parts) == 1:
+            if authz in self._authz_requiring_path:
+                raise InvalidAuthorizationResource(
+                    f"Authorization '{authz}' requires a path but none was provided")
+            return (authz, '/')
+        
+        path = parts[1]
+        if not path.startswith('/'):
+            raise InvalidAuthorizationResource(
+                f"Path '{path}' must be absolute")
+                
+        return (authz, path)
 
     def _validate_scp(self, value):
-        if not isinstance(value, list):
-            value = [value]
-        if self._test_access:
-            if not self._test_path:
-                norm_requested_path = '/'
-            else:
-                norm_requested_path = urltools.normalize_path(self._test_path)
-            for scope in value:
-                authz, norm_path = self._check_scope(scope)
-                if (self._test_authz == authz) and norm_requested_path.startswith(norm_path):
-                    return True
-            return False
+        if isinstance(value, str):
+            scopes = value.split()
+        elif isinstance(value, list):
+            scopes = value
         else:
-            for scope in value:
-                authz, norm_path = self._check_scope(scope)
-                self._token_scopes.add((authz, norm_path))
-            return True
+            return False
+            
+        for scope in scopes:
+            try:
+                self._check_scope(scope)
+            except InvalidAuthorizationResource:
+                return False
+        return True
 
     def _validate_scope(self, value):
-        if not isinstance(value, str):
-            raise InvalidAuthorizationResource("Scope is invalid.  Must be a space separated string")
-        if self._test_access:
-            if not self._test_path:
-                norm_requested_path = '/'
-            else:
-                norm_requested_path = urltools.normalize_path(self._test_path)
-            # Split on spaces
-            for scope in value.split(" "):
-                authz, norm_path = self._check_scope(scope)
-                if (self._test_authz == authz) and norm_requested_path.startswith(norm_path):
-                    return True
-            return False
-        else:
-            # Split on spaces
-            for scope in value.split(" "):
-                authz, norm_path = self._check_scope(scope)
-                self._token_scopes.add((authz, norm_path))
-            return True
+        return self._validate_scp(value)
 
