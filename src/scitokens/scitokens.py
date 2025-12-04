@@ -392,10 +392,6 @@ class Validator(object):
     interface that ensures the claims in the token are understood by the user.
     """
 
-
-    def __init__(self):
-        self._callbacks = {}
-
     def add_validator(self, claim, validate_op):
         """
         Add a validation callback for a given claim.  When the given ``claim``
