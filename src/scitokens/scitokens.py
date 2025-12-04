@@ -240,7 +240,10 @@ class SciToken(object):
         """
         if verified_only:
             return self._verified_claims.get(claim, default)
-        return self._claims.get(claim, self._verified_claims.get(claim, default))
+        else:
+            if claim in self._claims:
+                return self._claims[claim]
+            return self._verified_claims.get(claim, default)
 
     def clone_chain(self):
         """
