@@ -99,8 +99,6 @@ class SciToken(object):
         if self._parent:
             for claim, value in self._parent.claims():
                 yield claim, value
-        for claim, value in self._verified_claims.items():
-            yield claim, value
         for claim, value in self._claims.items():
             yield claim, value
 
