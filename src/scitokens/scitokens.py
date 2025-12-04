@@ -96,13 +96,14 @@ class SciToken(object):
         Return an iterator of (key, value) pairs of claims, starting
         with the claims from the first token in the chain.
         """
-        if self._parent:
-            for claim, value in self._parent.claims():
-                yield claim, value
+        if self._parent is not None:
+            yield from self._parent.claims()
+    
         for claim, value in self._verified_claims.items():
-            yield claim, value
+            yield (claim, value)
+    
         for claim, value in self._claims.items():
-            yield claim, value
+            yield (claim, value)
 
 
     def verify(self):
