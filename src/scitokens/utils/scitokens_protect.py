@@ -18,17 +18,7 @@ def protect(**outer_kwargs):
     def real_decorator(some_function):
         @wraps(some_function)
         def wrapper(*args, **kwargs):
-            if 'Authorization' not in request.headers:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("No Authentication Header", 401, headers)
             bearer = request.headers.get("Authorization")
-            if len(bearer.split()) != 2:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Authentication header incorrect format", 401, headers)
             serialized_token = bearer.split()[1]
             try:
                 token = scitokens.SciToken.deserialize(serialized_token, audience = outer_kwargs['audience'])
