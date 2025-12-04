@@ -29,25 +29,22 @@ def unquote(text, exceptions=''):
 
     Unmodified function from python-urltools
     """
-    if not text:
-        if text is None:
-            raise TypeError('None object cannot be unquoted')
-        else:
-            return text
-    if '%' not in text:
-        return text
-    split_s = text.split('%')
-    res = [split_s[0]]
-    for hexchar in split_s[1:]:
-        char = _HEXTOCHR.get(hexchar[:2])
-        if char and char not in exceptions:
-            if len(hexchar) > 2:
-                res.append(char + hexchar[2:])
-            else:
-                res.append(char)
-        else:
-            res.append('%' + hexchar)
-    return ''.join(res)
+    result = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == '%' and i + 2 < n:
+            hex_code = text[i+1:i+3].lower()
+            if hex_code in _HEXTOCHR:
+                decoded_char = _HEXTOCHR[hex_code]
+                if decoded_char not in exceptions:
+                    result.append(decoded_char)
+                    i += 3
+                    continue
+        result.append(c)
+        i += 1
+    return ''.join(result)
 
 
 def normalize_path(path):
