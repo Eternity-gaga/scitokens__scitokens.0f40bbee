@@ -150,23 +150,6 @@ class KeyCache(object):
         """
         Add a negative cache entry
         """
-        try:
-            conn = sqlite3.connect(self.cache_location)
-            conn.row_factory = sqlite3.Row
-            curs = conn.cursor()
-            insert_key_statement = "INSERT OR REPLACE INTO keycache VALUES('{issuer}', '{expiration}', '{key_id}', \
-                                '{keydata}', '{next_update}')"
-            keydata = ''
-            curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_retry_interval, key_id=key_id,
-                                                    keydata=keydata, next_update=time.time()+cache_retry_interval))
-            if curs.rowcount != 1:
-                logger = logging.getLogger("scitokens")
-                logger.error(UnableToWriteKeyCache("Unable to insert into key cache"))
-            conn.commit()
-            conn.close()
-        except Exception as ex:
-            logger = logging.getLogger("scitokens")
-            logger.error(f'Keycache file is immutable. Detailed error: {ex}')
 
 
     def _download_and_add_key(self, issuer, key_id, insecure, force_refresh, cache_retry_interval):
