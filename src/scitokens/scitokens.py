@@ -111,7 +111,27 @@ class SciToken(object):
 
         Automatically called by deserialize.
         """
-        raise NotImplementedError()
+        if not self._serialized_token:
+            raise InvalidTokenFormat("No serialized token available for verification")
+
+        if 'iss' not in self:
+            raise MissingIssuerException("Issuer not found in token claims")
+
+        # Get the public key from the issuer
+        keycache = KeyCache.KeyCache().getinstance()
+        issuer_public_key = keycache.getkeyinfo(self['iss'],
+                              key_id=self._key_id,
+                              insecure=self.insecure)
+
+        # Verify the token
+        try:
+            claims = jwt.decode(self._serialized_token, 
+                              issuer_public_key, 
+                              algorithms=['RS256', 'ES256'],
+                              options={"verify_aud": False})
+            self._verified_claims.update(claims)
+        except Exception as e:
+            raise InvalidTokenFormat(f"Token verification failed: {str(e)}")
 
 
     def serialize(self, include_key=False, issuer=None, lifetime=600):
