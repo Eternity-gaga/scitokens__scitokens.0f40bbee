@@ -41,8 +41,6 @@ def set_config(config = None):
     else:
         pass
 
-    logger = logging.getLogger("scitokens")
-
     if configuration.has_option("scitokens", "log_file"):
         log_file = configuration.get("scitokens", "log_file")
         if log_file != "":
