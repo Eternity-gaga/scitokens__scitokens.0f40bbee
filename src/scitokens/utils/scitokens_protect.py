@@ -46,12 +46,6 @@ def protect(**outer_kwargs):
             else:
                 issuers = outer_kwargs['issuer']
             success = False
-            for issuer in issuers:
-                enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
-                authz, path = outer_kwargs['scope'].split(":")
-                if enforcer.test(token, authz, path):
-                    success = True
-                    break
             if not success:
                 headers = {
                     'WWW-Authenticate': 'Bearer'
@@ -68,7 +62,5 @@ def protect(**outer_kwargs):
 
 @protect(aud="asdf")
 def stuff(blah, stuff, **kwargs):
-    print(blah)
-    print(stuff)
-    for key, value in kwargs.iteritems():
-        print("%s = %s" % (key, value))
+    """TODO: Implement this function"""
+    return f"Received blah: {blah}, stuff: {stuff}, token present: {'token' in kwargs}"
