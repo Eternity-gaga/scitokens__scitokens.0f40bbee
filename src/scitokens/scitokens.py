@@ -594,34 +594,21 @@ class Enforcer(object):
         return float(value) < self._now
 
     def _validate_aud(self, value):
-        if not self._audience:
-            return False
-        elif self._audience == "ANY":
-            return False
-
-        # Convert the value and self._audience both to sets
-        # Then perform set intersection
-        values = []
-        if not isinstance(value, list):
-            values = [value]
-        else:
-            values = value
-        set_value = set(values)
-
-        # Check if "ANY" is in the set_value, and always accept if that is true
-        if "ANY" in set_value:
+        """Validate the audience claim in the token.
+    
+        Args:
+            value: The audience claim from the token (str or list)
+    
+        Returns:
+            bool: True if audience is valid, False otherwise
+        """
+        if self._audience is None:
             return True
-
-        audiences = []
-        if not isinstance(self._audience, list):
-            audiences = [self._audience]
-        else:
-            audiences = self._audience
-        set_aud = set(audiences)
-        if len(set_value.intersection(set_aud)) > 0:
-            return True
-        else:
-            return False
+        if isinstance(value, str):
+            return value == self._audience
+        elif isinstance(value, list):
+            return self._audience in value
+        return False
 
 
     def _validate_ver(self, value):
