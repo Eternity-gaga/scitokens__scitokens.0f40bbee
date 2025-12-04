@@ -28,91 +28,6 @@ class SciToken(object):
     An object representing the contents of a SciToken.
     """
 
-    def __init__(self, key=None, algorithm=None, key_id=None, parent=None, claims=None):
-        """
-        Construct a SciToken object.
-
-        :param key: Private key to sign the SciToken with.  It should be the PEM contents.
-        :param algorithm: Private key algorithm to sign the SciToken with. Default: RS256
-        :param str key_id: A string representing the Key ID that is used at the issuer
-        :param parent: Parent SciToken that will be chained
-        """
-
-        if claims is not None:
-            raise NotImplementedError()
-
-        self._key = key
-        derived_alg = None
-        if key:
-            derived_alg = self._derive_algorithm(key)
-
-        # Make sure we support the key algorithm
-        if key and not algorithm and not derived_alg:
-            # We don't know the key algorithm
-            raise UnsupportedKeyException("Key was given for SciToken, but algorithm was not "
-                                          "passed to SciToken creation and it cannot be derived "
-                                          "from the provided key")
-        elif derived_alg and not algorithm:
-            self._key_alg = derived_alg
-        elif derived_alg and algorithm and derived_alg != algorithm:
-            error_str = ("Key provided reports algorithm type: {0}, ".format(derived_alg) +
-                         "while scitoken creation argument was {0}".format(algorithm))
-            raise UnsupportedKeyException(error_str)
-        elif key and algorithm:
-            self._key_alg = algorithm
-        else:
-            # If key is not specified, and neither is algorithm
-            self._key_alg = algorithm if algorithm is not None else config.get('default_alg')
-
-        if self._key_alg not in ["RS256", "ES256"]:
-            raise UnsupportedKeyException()
-        self._key_id = key_id
-        self._parent = parent
-        self._claims = {}
-        self._verified_claims = {}
-        self.insecure = False
-        self._serialized_token = None
-
-    @staticmethod
-    def _derive_algorithm(key):
-        """
-        Derive the algorithm type from the PEM contents of the key
-
-        returns: Key algorithm if known, otherwise None
-        """
-
-        if isinstance(key, rsa.RSAPrivateKey):
-            return "RS256"
-        elif isinstance(key, ec.EllipticCurvePrivateKey):
-            if key.curve.name == "secp256r1":
-                return "ES256"
-
-        # If it gets here, we don't know what type of key
-        return None
-
-
-    def claims(self):
-        """
-        Return an iterator of (key, value) pairs of claims, starting
-        with the claims from the first token in the chain.
-        """
-        if self._parent:
-            for claim, value in self._parent.claims():
-                yield claim, value
-        for claim, value in self._verified_claims.items():
-            yield claim, value
-        for claim, value in self._claims.items():
-            yield claim, value
-
-
-    def verify(self):
-        """
-        Verify the claims of the in-memory token.
-
-        Automatically called by deserialize.
-        """
-        raise NotImplementedError()
-
 
     def serialize(self, include_key=False, issuer=None, lifetime=600):
         """
@@ -177,20 +92,16 @@ class SciToken(object):
         # Encode the returned string for backwards compatibility.
         # Previous versions of PyJWT returned bytes
         return str.encode(encoded, encoding="utf-8")
-
-    def update_claims(self, claims):
+    
+    def __contains__(self, claim):
         """
-        Add new claims to the token.
-        
-        :param claims: Dictionary of claims to add to the token
+        Check if the claim exists in the SciToken
         """
-        self._claims.update(claims)
-
-    def __setitem__(self, claim, value):
-        """
-        Assign a new claim to the token.
-        """
-        self._claims[claim] = value
+        if claim in self._claims:
+            return True
+        if claim in self._verified_claims:
+            return True
+        return False
 
     def __getitem__(self, claim):
         """
@@ -204,55 +115,68 @@ class SciToken(object):
         if claim in self._verified_claims:
             return self._verified_claims[claim]
         raise KeyError(claim)
-    
-    def __contains__(self, claim):
-        """
-        Check if the claim exists in the SciToken
-        """
-        if claim in self._claims:
-            return True
-        if claim in self._verified_claims:
-            return True
-        return False
 
-    def __delitem__(self, claim):
+    @staticmethod
+    def _derive_algorithm(key):
         """
-        Delete the claim from the SciToken
+        Derive the algorithm type from the PEM contents of the key
+
+        returns: Key algorithm if known, otherwise None
         """
-        deleted = False
-        if claim in self._claims:
-            del self._claims[claim]
-            deleted = True
-        if claim in self._verified_claims:
-            del self._verified_claims[claim]
-            deleted = True
-        
-        if deleted:
-            return
+
+        if isinstance(key, rsa.RSAPrivateKey):
+            return "RS256"
+        elif isinstance(key, ec.EllipticCurvePrivateKey):
+            if key.curve.name == "secp256r1":
+                return "ES256"
+
+        # If it gets here, we don't know what type of key
+        return None
+
+    def __init__(self, key=None, algorithm=None, key_id=None, parent=None, claims=None):
+        """
+        Construct a SciToken object.
+
+        :param key: Private key to sign the SciToken with.  It should be the PEM contents.
+        :param algorithm: Private key algorithm to sign the SciToken with. Default: RS256
+        :param str key_id: A string representing the Key ID that is used at the issuer
+        :param parent: Parent SciToken that will be chained
+        """
+
+        if claims is not None:
+            raise NotImplementedError()
+
+        self._key = key
+        derived_alg = None
+        if key:
+            derived_alg = self._derive_algorithm(key)
+
+        # Make sure we support the key algorithm
+        if key and not algorithm and not derived_alg:
+            # We don't know the key algorithm
+            raise UnsupportedKeyException("Key was given for SciToken, but algorithm was not "
+                                          "passed to SciToken creation and it cannot be derived "
+                                          "from the provided key")
+        elif derived_alg and not algorithm:
+            self._key_alg = derived_alg
+        elif derived_alg and algorithm and derived_alg != algorithm:
+            error_str = ("Key provided reports algorithm type: {0}, ".format(derived_alg) +
+                         "while scitoken creation argument was {0}".format(algorithm))
+            raise UnsupportedKeyException(error_str)
+        elif key and algorithm:
+            self._key_alg = algorithm
         else:
-            raise KeyError(claim)
+            # If key is not specified, and neither is algorithm
+            self._key_alg = algorithm if algorithm is not None else config.get('default_alg')
 
-    def get(self, claim, default=None, verified_only=False):
-        """
-        Return the value associated with a claim, returning the
-        default if the claim is not present.  If `verified_only` is
-        True, then a claim is returned only if it is in the verified claims
-        """
-        if verified_only:
-            return self._verified_claims.get(claim, default)
-        return self._claims.get(claim, self._verified_claims.get(claim, default))
-
-    def clone_chain(self):
-        """
-        Return a new, empty SciToken
-        """
-        raise NotImplementedError()
-
-    def _deserialize_key(self, key_serialized, unverified_headers):
-        """
-        Given a serialized key and a set of UNVERIFIED headers, return
-        a corresponding private key object.
-        """
+        if self._key_alg not in ["RS256", "ES256"]:
+            raise UnsupportedKeyException()
+        self._key_id = key_id
+        self._parent = parent
+        self._claims = {}
+        self._verified_claims = {}
+        self.insecure = False
+        self._serialized_token = None
 
     @staticmethod
     def deserialize(serialized_token, audience=None, require_key=False, insecure=False, public_key=None):
@@ -311,6 +235,30 @@ class SciToken(object):
         to_return._serialized_token = serialized_token
         return to_return
 
+    def update_claims(self, claims):
+        """
+        Add new claims to the token.
+        
+        :param claims: Dictionary of claims to add to the token
+        """
+        self._claims.update(claims)
+
+    def _deserialize_key(self, key_serialized, unverified_headers):
+        """
+        Given a serialized key and a set of UNVERIFIED headers, return
+        a corresponding private key object.
+        """
+
+    def get(self, claim, default=None, verified_only=False):
+        """
+        Return the value associated with a claim, returning the
+        default if the claim is not present.  If `verified_only` is
+        True, then a claim is returned only if it is in the verified claims
+        """
+        if verified_only:
+            return self._verified_claims.get(claim, default)
+        return self._claims.get(claim, self._verified_claims.get(claim, default))
+
     @staticmethod
     def discover(audience=None, require_key=False, insecure=False, public_key=None):
         """
@@ -353,6 +301,58 @@ class SciToken(object):
         raise OSError(
             "failed to identify a valid bearer token",
         )
+
+
+    def verify(self):
+        """
+        Verify the claims of the in-memory token.
+
+        Automatically called by deserialize.
+        """
+        raise NotImplementedError()
+
+
+    def claims(self):
+        """
+        Return an iterator of (key, value) pairs of claims, starting
+        with the claims from the first token in the chain.
+        """
+        if self._parent:
+            for claim, value in self._parent.claims():
+                yield claim, value
+        for claim, value in self._verified_claims.items():
+            yield claim, value
+        for claim, value in self._claims.items():
+            yield claim, value
+
+    def __delitem__(self, claim):
+        """
+        Delete the claim from the SciToken
+        """
+        deleted = False
+        if claim in self._claims:
+            del self._claims[claim]
+            deleted = True
+        if claim in self._verified_claims:
+            del self._verified_claims[claim]
+            deleted = True
+        
+        if deleted:
+            return
+        else:
+            raise KeyError(claim)
+
+    def __setitem__(self, claim, value):
+        """
+        Assign a new claim to the token.
+        """
+        self._claims[claim] = value
+
+    def clone_chain(self):
+        """
+        Return a new, empty SciToken
+        """
+        raise NotImplementedError()
 
 
 class ValidationFailure(Exception):
