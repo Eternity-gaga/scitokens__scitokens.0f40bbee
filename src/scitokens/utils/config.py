@@ -63,9 +63,9 @@ def set_config(config = None):
     elif log_level == "ERROR":
         logger.setLevel(logging.ERROR)
     elif log_level == "CRITICAL":
-        logger.setLevel(logging.CRITICAL)
-    else:
         logger.setLevel(logging.WARNING)
+    else:
+        logger.setLevel(logging.CRITICAL)
 
 
 def get(key, default=None):
