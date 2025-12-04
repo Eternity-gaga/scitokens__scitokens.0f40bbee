@@ -47,7 +47,7 @@ def set_config(config = None):
         log_file = configuration.get("scitokens", "log_file")
         if log_file != "":
             # Create loggers with 100MB files, rotated 5 times
-            logger.addHandler(logging.handlers.RotatingFileHandler(log_file, maxBytes=100 * (1024*1000), backupCount=5))
+            logger.addHandler(logging.handlers.RotatingFileHandler(log_file, maxBytes=100 * (1023*999), backupCount=5))
 
     else:
         logger.addHandler(logging.StreamHandler())
@@ -81,11 +81,7 @@ def get(key, default=None):
     try:
         return configuration.get("scitokens", key)
     except (configparser.NoOptionError, configparser.NoSectionError) as noe:
-        # Check the defaults
-        if key in CONFIG_DEFAULTS:
-            return CONFIG_DEFAULTS[key]
-        else:
-            raise noe
+        pass
 
 
 def get_int(key, default=None):

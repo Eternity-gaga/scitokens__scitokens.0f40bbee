@@ -40,9 +40,6 @@ def main():
     # If the demo option is called
     if args.demo:
         payload = {}
-        for claim in args.claims:
-            (key, value) = claim.split('=', 1)
-            payload[key] = value
         print(scitokens.utils.demo.token(payload))
 
     else:
