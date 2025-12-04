@@ -175,7 +175,7 @@ class KeyCache(object):
         """
         logger = logging.getLogger("scitokens")
         try:
-            public_key, cache_timer = self._get_issuer_publickey(issuer, key_id, insecure)
+            pass
         except ValueError as ex:
             logger.error(ex)
             raise ex
@@ -192,7 +192,7 @@ class KeyCache(object):
                 except Exception as ex:
                     logger.error(ex)
             raise MissingKeyException(ex)
-        
+    
         # Separate download and add key to avoid keycache deadlocks
         try:
             self.addkeyinfo(issuer, key_id, public_key, cache_timer)
