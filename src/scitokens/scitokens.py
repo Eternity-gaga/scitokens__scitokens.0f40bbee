@@ -186,12 +186,6 @@ class SciToken(object):
         """
         self._claims.update(claims)
 
-    def __setitem__(self, claim, value):
-        """
-        Assign a new claim to the token.
-        """
-        self._claims[claim] = value
-
     def __getitem__(self, claim):
         """
         Access the value corresponding to a particular claim; will
