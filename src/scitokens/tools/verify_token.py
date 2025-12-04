@@ -30,31 +30,40 @@ def main():
     Given a serialized SciToken, verify it and return an error message in case of failure.
     """
     args = add_args()
-    stoken = None
+    token_str = args.token[0]
+    
     try:
-        stoken = scitokens.SciToken.deserialize(args.token[0])
-
+        # Create the validator object and verify the token
+        validator = scitokens.SciToken()
+        validator.deserialize(token_str)
+        
         if args.verbose:
-            print("Claims:")
-            for claim in stoken.claims():
-                print("{}".format(claim))
-
-    except MissingKeyException:
-        print("No private key is present.")
-    except UnsupportedKeyException:
-        print("The provided algorithm in the token is not the one supported by SciToken library (RS256, ES256).")
-    except MissingIssuerException:
-        print("Issuer not specific in claims or as argument.")
-    except NonHTTPSIssuer:
-        print("Issuer is not over HTTPS. RFC requires it to be over HTTPS.")
-    except InvalidTokenFormat:
-        print("Serialized token is not a readable format.")
-    except UnableToCreateCache as utcce:
-        print("Unable to create cache: {}".format(str(utcce)))
-    except SciTokensException as scite:
-        print("An error raised from SciTokens library while verifying the token: {}".format(str(scite)))
-    except Exception as exc:
-        print("An error occurred while verifying the token: {}".format(str(exc)))
+            print("Token successfully verified")
+        return 0
+    except InvalidTokenFormat as itf:
+        print(f"Invalid token format: {itf}")
+        return 1
+    except MissingIssuerException as mie:
+        print(f"Missing issuer in token: {mie}")
+        return 1
+    except MissingKeyException as mke:
+        print(f"Missing key for verification: {mke}")
+        return 1
+    except NonHTTPSIssuer as nhi:
+        print(f"Issuer must use HTTPS: {nhi}")
+        return 1
+    except UnsupportedKeyException as uke:
+        print(f"Unsupported key type: {uke}")
+        return 1
+    except UnableToCreateCache as utcc:
+        print(f"Unable to create cache: {utcc}")
+        return 1
+    except SciTokensException as ste:
+        print(f"SciToken verification failed: {ste}")
+        return 1
+    except Exception as e:
+        print(f"Unexpected error occurred: {e}")
+        return 1
 
 
 if __name__ == "__main__":
