@@ -100,8 +100,8 @@ class KeyCache(object):
             'pub_key': public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode('ascii'),
         }
 
-        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
-                                                 keydata=json.dumps(keydata), next_update=time.time()+next_update))
+        curs.execute(insert_key_statement.format(issuer=issuer, expiration=cache_timer+time.time(), key_id=key_id,
+                                                 keydata=json.dumps(keydata), next_update=next_update+time.time()))
         if curs.rowcount != 1:
             raise UnableToWriteKeyCache("Unable to insert into key cache")
 
@@ -169,36 +169,24 @@ class KeyCache(object):
             logger.error(f'Keycache file is immutable. Detailed error: {ex}')
 
 
-    def _download_and_add_key(self, issuer, key_id, insecure, force_refresh, cache_retry_interval):
+    def _download_and_add_key(self, issuer, key_id, insecure, force_refresh,
+        cache_retry_interval):
         """
         Download key data and add key (if possible)
         """
         logger = logging.getLogger("scitokens")
         try:
+            # Get the public key, probably from a webserver
             public_key, cache_timer = self._get_issuer_publickey(issuer, key_id, insecure)
-        except ValueError as ex:
-            logger.error(ex)
-            raise ex
-        except URLError as ex:
-            logger.error("Unable to get key from issuer.\n{0}".format(str(ex)))
-            raise ex
-        except Exception as ex:
-            logger.error("No key was found in keycache and unable to get key: {0}".format(str(ex)))
-            # Create negative cache
-            if not force_refresh:
-                # If NOT forced, create negative cache
-                try:
-                    self._add_negative_cache_entry(issuer, key_id, cache_retry_interval)
-                except Exception as ex:
-                    logger.error(ex)
-            raise MissingKeyException(ex)
         
-        # Separate download and add key to avoid keycache deadlocks
-        try:
+            # Add the key to the cache
             self.addkeyinfo(issuer, key_id, public_key, cache_timer)
+            return public_key
         except Exception as ex:
-            logger.error("Unable to add new key data to keycache.\n{0}".format(ex))
-        return public_key
+            logger.warning("Unable to get key from issuer: {0}".format(str(ex)))
+            # Add negative cache entry
+            self._add_negative_cache_entry(issuer, key_id, cache_retry_interval)
+            return None
 
 
     def getkeyinfo(self, issuer, key_id=None, insecure=False, force_refresh=False, cache_retry_interval=300):

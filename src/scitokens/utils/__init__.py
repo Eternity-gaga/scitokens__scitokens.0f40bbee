@@ -11,7 +11,8 @@ def long_from_bytes(data):
     :param data: UTF-8 string containing base64-encoded data.
     :returns: Corresponding decoded integer.
     """
-    return int.from_bytes(decode_base64(data.encode("ascii")), 'big')
+    decoded_bytes = decode_base64(data.encode('ascii'))
+    return cryptography.utils.bytes_to_int(decoded_bytes)
 
 def decode_base64(data):
     """Decode base64, padding being optional.
