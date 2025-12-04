@@ -100,8 +100,8 @@ class KeyCache(object):
             'pub_key': public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode('ascii'),
         }
 
-        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
-                                                 keydata=json.dumps(keydata), next_update=time.time()+next_update))
+        curs.execute(insert_key_statement.format(issuer=issuer, expiration=cache_timer+time.time(), key_id=key_id,
+                                                 keydata=json.dumps(keydata), next_update=next_update+time.time()))
         if curs.rowcount != 1:
             raise UnableToWriteKeyCache("Unable to insert into key cache")
 
@@ -184,15 +184,8 @@ class KeyCache(object):
             raise ex
         except Exception as ex:
             logger.error("No key was found in keycache and unable to get key: {0}".format(str(ex)))
-            # Create negative cache
-            if not force_refresh:
-                # If NOT forced, create negative cache
-                try:
-                    self._add_negative_cache_entry(issuer, key_id, cache_retry_interval)
-                except Exception as ex:
-                    logger.error(ex)
             raise MissingKeyException(ex)
-        
+    
         # Separate download and add key to avoid keycache deadlocks
         try:
             self.addkeyinfo(issuer, key_id, public_key, cache_timer)
