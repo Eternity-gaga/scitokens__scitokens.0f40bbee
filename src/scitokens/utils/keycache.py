@@ -423,13 +423,6 @@ class KeyCache(object):
                 return None
 
         keycache_dir = os.path.join(cache_dir, "scitokens")
-        try:
-            if not os.path.exists(keycache_dir):
-                os.makedirs(keycache_dir)
-        except OSError as ose:
-            # Unable to create directories is not a fatal error
-            logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
-            return None
 
         keycache_file = os.path.join(keycache_dir, CACHE_FILENAME)
         if not os.path.exists(keycache_file):
