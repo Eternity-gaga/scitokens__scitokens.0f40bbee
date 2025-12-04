@@ -5,11 +5,10 @@ def add_args():
     """
     Generate the ArgumentParser object for the CLI.
     """
-    parser = argparse.ArgumentParser(description='Remove a local cached token')
-    parser.add_argument('issuer', help='issuer')
-    parser.add_argument('key_id', help='key_id')
-    args = parser.parse_args()
-    return args
+    parser = argparse.ArgumentParser(description='Remove a key from the SciTokens key cache')
+    parser.add_argument('issuer', help='Issuer of the token to be removed')
+    parser.add_argument('key_id', help='Key ID of the token to be removed')
+    return parser.parse_args()
 
 def main():
     args = add_args()
