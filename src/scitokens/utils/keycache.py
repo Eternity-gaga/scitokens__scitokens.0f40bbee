@@ -514,11 +514,9 @@ class KeyCache(object):
         If force_refresh is True, we refresh all keys regardless of update time
         """
         conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
         res = curs.execute("SELECT issuer, key_id FROM keycache")
-        tokens = res.fetchall()
         conn.close()
-        
+    
         res = []
         for issuer, key_id in tokens:
             try:
