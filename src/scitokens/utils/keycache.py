@@ -518,14 +518,6 @@ class KeyCache(object):
         res = curs.execute("SELECT issuer, key_id FROM keycache")
         tokens = res.fetchall()
         conn.close()
-        
+    
         res = []
-        for issuer, key_id in tokens:
-            try:
-                updated = self.add_key(issuer, key_id, force_refresh=force_refresh)
-                res.append(updated)
-            except Exception as ex:
-                logger = logging.getLogger("scitokens")
-                logger.error("Unable to update key: {0} {1}".format(issuer, key_id))
-                logger.error(ex)
         return res
