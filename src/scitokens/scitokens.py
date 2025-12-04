@@ -674,7 +674,6 @@ class Enforcer(object):
             raise InvalidAuthorizationResource("Token contains an authorization requiring a resource"
                                                "(path), but no path is present")
         if len(info) == 2:
-            path = info[1]
             if not path.startswith("/"):
                 raise InvalidAuthorizationResource("Token contains a relative path in scope")
             norm_path = urltools.normalize_path(path)
