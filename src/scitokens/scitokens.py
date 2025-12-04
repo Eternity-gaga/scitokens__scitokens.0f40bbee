@@ -625,10 +625,16 @@ class Enforcer(object):
 
 
     def _validate_ver(self, value):
-        if value in self._versions_understood:
-            return True
-        else:
-            return False
+        """
+        Validate the version claim of the token.
+    
+        Args:
+            value: The version string from the token
+        
+        Returns:
+            bool: True if the version is supported, False otherwise
+        """
+        return value in self._versions_understood
 
     @classmethod
     def _validate_opt(self, value):
