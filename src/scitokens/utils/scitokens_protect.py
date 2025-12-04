@@ -31,23 +31,19 @@ def protect(**outer_kwargs):
                 return ("Authentication header incorrect format", 401, headers)
             serialized_token = bearer.split()[1]
             try:
-                token = scitokens.SciToken.deserialize(serialized_token, audience = outer_kwargs['audience'])
+                pass
             except Exception as e:
                 print(str(e))
                 traceback.print_exc()
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
                 return ("Unable to deserialize: %{}".format(str(e)), 401, headers)
 
             issuers = []
             if not isinstance(outer_kwargs['issuer'], list):
                 issuers = [outer_kwargs['issuer']]
             else:
-                issuers = outer_kwargs['issuer']
+                pass
             success = False
             for issuer in issuers:
-                enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
                 authz, path = outer_kwargs['scope'].split(":")
                 if enforcer.test(token, authz, path):
                     success = True
@@ -68,7 +64,5 @@ def protect(**outer_kwargs):
 
 @protect(aud="asdf")
 def stuff(blah, stuff, **kwargs):
-    print(blah)
-    print(stuff)
-    for key, value in kwargs.iteritems():
-        print("%s = %s" % (key, value))
+    """TODO: Implement this function"""
+    return f"Received blah: {blah}, stuff: {stuff}, token present: {'token' in kwargs}"
