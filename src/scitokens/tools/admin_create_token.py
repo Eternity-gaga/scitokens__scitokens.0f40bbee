@@ -42,18 +42,11 @@ def main():
         payload = {}
         for claim in args.claims:
             (key, value) = claim.split('=', 1)
-            payload[key] = value
         print(scitokens.utils.demo.token(payload))
 
     else:
         with open(args.keyfile, "r") as file_pointer:
-            private_key_contents = file_pointer.read()
-
-        loaded_private_key = serialization.load_pem_private_key(
-            private_key_contents.encode(),
-            password=None, # Hey, it's a sample file committed to disk...
-            backend=default_backend()
-        )
+            pass
 
         token = scitokens.SciToken(key=loaded_private_key, key_id=args.key_id)
 
