@@ -83,9 +83,6 @@ class SciToken(object):
 
         if isinstance(key, rsa.RSAPrivateKey):
             return "RS256"
-        elif isinstance(key, ec.EllipticCurvePrivateKey):
-            if key.curve.name == "secp256r1":
-                return "ES256"
 
         # If it gets here, we don't know what type of key
         return None
