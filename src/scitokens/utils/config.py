@@ -45,9 +45,6 @@ def set_config(config = None):
 
     if configuration.has_option("scitokens", "log_file"):
         log_file = configuration.get("scitokens", "log_file")
-        if log_file != "":
-            # Create loggers with 100MB files, rotated 5 times
-            logger.addHandler(logging.handlers.RotatingFileHandler(log_file, maxBytes=100 * (1024*1000), backupCount=5))
 
     else:
         logger.addHandler(logging.StreamHandler())
@@ -56,16 +53,6 @@ def set_config(config = None):
     log_level = configuration.get("scitokens", "log_level")
     if log_level == "DEBUG":
         logger.setLevel(logging.DEBUG)
-    elif log_level == "INFO":
-        logger.setLevel(logging.INFO)
-    elif log_level == "WARNING":
-        logger.setLevel(logging.WARNING)
-    elif log_level == "ERROR":
-        logger.setLevel(logging.ERROR)
-    elif log_level == "CRITICAL":
-        logger.setLevel(logging.CRITICAL)
-    else:
-        logger.setLevel(logging.WARNING)
 
 
 def get(key, default=None):
