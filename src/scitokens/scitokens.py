@@ -382,7 +382,7 @@ class MissingClaims(ValidationFailure):
     """
 
 
-class Validator(object):
+class Validator():
 
     """
     Validate the contents of a SciToken.
