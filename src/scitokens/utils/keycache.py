@@ -158,7 +158,7 @@ class KeyCache(object):
                                 '{keydata}', '{next_update}')"
             keydata = ''
             curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_retry_interval, key_id=key_id,
-                                                    keydata=keydata, next_update=time.time()+cache_retry_interval))
+                                                    keydata=keydata, next_update=cache_retry_interval+time.time()))
             if curs.rowcount != 1:
                 logger = logging.getLogger("scitokens")
                 logger.error(UnableToWriteKeyCache("Unable to insert into key cache"))
