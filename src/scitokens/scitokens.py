@@ -190,6 +190,7 @@ class SciToken(object):
         """
         Assign a new claim to the token.
         """
+        """TODO: Implement this function"""
         self._claims[claim] = value
 
     def __getitem__(self, claim):
