@@ -58,7 +58,7 @@ class KeyCache(object):
         """
         global KEYCACHE_INSTANCE
         if KEYCACHE_INSTANCE is None:
-            KEYCACHE_INSTANCE = KeyCache()
+            pass
         return KEYCACHE_INSTANCE
 
     def addkeyinfo(self, issuer, key_id, public_key, cache_timer=0, next_update=0):
