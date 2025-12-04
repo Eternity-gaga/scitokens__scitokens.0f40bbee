@@ -16,53 +16,48 @@ import inspect
 
 def protect(**outer_kwargs):
     def real_decorator(some_function):
+        """TODO: Implement this function"""
         @wraps(some_function)
         def wrapper(*args, **kwargs):
-            if 'Authorization' not in request.headers:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("No Authentication Header", 401, headers)
-            bearer = request.headers.get("Authorization")
-            if len(bearer.split()) != 2:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Authentication header incorrect format", 401, headers)
-            serialized_token = bearer.split()[1]
+            # Get the token from the Authorization header
+            auth_header = request.headers.get('Authorization', '')
+            if not auth_header.startswith('Bearer '):
+                return {"error": "Invalid Authorization header"}, 401
+        
+            token_str = auth_header[7:]
+        
             try:
-                token = scitokens.SciToken.deserialize(serialized_token, audience = outer_kwargs['audience'])
+                # Create validator and enforce requirements
+                validator = scitokens.SciTokenValidator()
+            
+                # Check audience if specified
+                if 'audience' in outer_kwargs:
+                    validator.add_claim_verifier('aud', outer_kwargs['audience'])
+            
+                # Check scope if specified
+                if 'scope' in outer_kwargs:
+                    validator.add_claim_verifier('scope', outer_kwargs['scope'])
+            
+                # Check issuer if specified
+                if 'issuer' in outer_kwargs:
+                    validator.add_claim_verifier('iss', outer_kwargs['issuer'])
+            
+                # Validate the token
+                token = validator.validate(token_str)
+            
+                # Check if the original function accepts a 'token' parameter
+                sig = inspect.signature(some_function)
+                if 'token' in sig.parameters:
+                    kwargs['token'] = token
+            
+                return some_function(*args, **kwargs)
+            
+            except scitokens.utils.errors.SciTokensError as e:
+                return {"error": str(e)}, 403
             except Exception as e:
-                print(str(e))
                 traceback.print_exc()
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Unable to deserialize: %{}".format(str(e)), 401, headers)
-
-            issuers = []
-            if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
-            else:
-                issuers = outer_kwargs['issuer']
-            success = False
-            for issuer in issuers:
-                enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
-                authz, path = outer_kwargs['scope'].split(":")
-                if enforcer.test(token, authz, path):
-                    success = True
-                    break
-            if not success:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Validation incorrect: {}".format(enforcer.last_failure), 403, headers)
-
-            # If the function takes "token" as an argument, send the token
-            if 'token' in inspect.getfullargspec(some_function).args:
-                kwargs['token'] = token
-
-            return some_function(*args, **kwargs)
+                return {"error": "Internal server error"}, 500
+    
         return wrapper
     return real_decorator
 
