@@ -584,8 +584,16 @@ class Enforcer(object):
         return exp >= self._now
 
     def _validate_nbf(self, value):
+        """Validate the 'nbf' (Not Before) claim in the token.
+    
+        Args:
+            value: The 'nbf' claim value from the token
+        
+        Returns:
+            bool: True if current time is after the nbf time, False otherwise
+        """
         nbf = float(value)
-        return nbf < self._now
+        return nbf <= self._now
 
     def _validate_iss(self, value):
         return self._issuer == value
