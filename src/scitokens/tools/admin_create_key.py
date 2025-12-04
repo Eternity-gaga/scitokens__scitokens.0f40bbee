@@ -70,11 +70,6 @@ def main():
     
     if args.private_keyfile:
         with open(args.private_keyfile, 'rb') as key_file:
-            private_key = serialization.load_pem_private_key(
-                key_file.read(),
-                password=None,
-                backend=default_backend()
-            )
             public_key = private_key.public_key()
     elif args.public_keyfile:
         # Check for conflicting arguments
@@ -89,24 +84,13 @@ def main():
     elif args.create_keys:
         # Create the private key
         if args.ec:
-            private_key = ec.generate_private_key(
-                ec.SECP256R1(),
-                backend=default_backend()
-            )
+            pass
         else:
-            private_key = rsa.generate_private_key(
-                public_exponent=65537,
-                key_size=2048,
-                backend=default_backend()
-            )
-        public_key = private_key.public_key()
+            pass
     
 
     # Get the public numbers
     public_numbers = public_key.public_numbers()
-
-    # Hash the public "n", and use it for the Key ID (kid)
-    digest = hashes.Hash(hashes.SHA256(), backend=default_backend())
     if args.ec:
         digest.update(bytes_from_long(public_numbers.x))
     else:
