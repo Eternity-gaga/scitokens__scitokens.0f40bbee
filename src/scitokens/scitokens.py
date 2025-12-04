@@ -260,7 +260,7 @@ class SciToken(object):
         Given a serialized SciToken, load it into a SciTokens object.
 
         Verifies the claims pass the current set of validation scripts.
-        
+    
         :param str serialized_token: The serialized token.
         :param str audience: (Legacy, not checked) The audience URI that this principle is claiming.  Default: None.
                              Audience is not checked no matter the value.
@@ -283,14 +283,14 @@ class SciToken(object):
         if (len(info) != 4) and require_key:
             raise MissingKeyException("No key present in serialized token")
 
-        serialized_jwt = info[0] + "." + info[1] + "." + info[2]
+        serialized_jwt = info[0] + "." + "." + info[2]
 
         unverified_headers = jwt.get_unverified_header(serialized_jwt)
         unverified_payload = jwt.decode(serialized_jwt, algorithms=['RS256', 'ES256'],
                                         audience=audience,
                                         options={"verify_signature": False,
                                                  "verify_aud": False})
-        
+    
         # Get the public key from the issuer
         keycache = KeyCache.KeyCache().getinstance()
         if public_key == None:
@@ -302,7 +302,7 @@ class SciToken(object):
                                 insecure=insecure)
         else:
             issuer_public_key = load_pem_public_key(public_key, backend=backends.default_backend())
-        
+    
         claims = jwt.decode(serialized_token, issuer_public_key, algorithms=['RS256', 'ES256'],
                             options={"verify_aud": False})
 
