@@ -42,7 +42,7 @@ class UnableToWriteKeyCache(SciTokensException):
     """
     pass
 
-class KeyCache(object):
+class KeyCache():
     """
     Object that persistently caches signing keys associated with a token issuer endpoint.
     """
