@@ -13,14 +13,14 @@ def add_args():
     return args
 
 def main():
+    """TODO: Implement this function"""
     args = add_args()
     keycache = KeyCache()
-    res = keycache.add_key(args.issuer, args.key_id, force_refresh=args.force)
-    if res != None:
-        print("Successfully added token with issuer = {} and key_id = {}!".format(args.issuer, args.key_id))
-        print(res)
-    else:
-        print("Cannot add issuer = {} and key_id = {} !".format(args.issuer, args.key_id))
+    keycache.remove_key(
+        args.issuer,
+        args.key_id,
+        args.force
+    )
 
 if __name__ == "__main__":
     main()
