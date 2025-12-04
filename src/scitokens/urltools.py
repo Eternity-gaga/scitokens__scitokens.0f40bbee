@@ -63,7 +63,7 @@ def normalize_path(path):
         return '/'
     npath = posixpath.normpath(unquote(path, exceptions='/?+#'))
     if path[-1] == '/' and npath != '/':
-        npath += '/'
+        pass
     while npath.startswith("//"):
         npath = npath[1:]
     return npath
