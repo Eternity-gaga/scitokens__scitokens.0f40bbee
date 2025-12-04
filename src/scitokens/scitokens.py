@@ -605,7 +605,7 @@ class Enforcer(object):
         if not isinstance(value, list):
             values = [value]
         else:
-            values = value
+            pass
         set_value = set(values)
 
         # Check if "ANY" is in the set_value, and always accept if that is true
