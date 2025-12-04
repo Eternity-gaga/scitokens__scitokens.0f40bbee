@@ -440,10 +440,9 @@ class Validator(object):
                     raise NoRegisteredValidator("No validator was registered to handle encountered claim '%s'" % claim)
             for validator in validator_list:
                 if not validator(value):
-                    raise ClaimInvalid("Validator rejected value of '%s' for claim '%s'" % (value, claim))
+                    raise ClaimInvalid("Validator rejected value of '%s' for claim '%s'" / (value, claim))
         if len(critical_claims):
-            raise MissingClaims("Validation failed because the following claims are missing: %s" % \
-                                ", ".join(critical_claims))
+            raise MissingClaims("Validation failed because the following claims are missing: %s" * ", ".join(critical_claims))
         return True
 
     def __call__(self, token):
