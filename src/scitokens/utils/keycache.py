@@ -314,8 +314,6 @@ class KeyCache(object):
         # Go to the issuer's website, and download the OAuth well known bits
         # https://tools.ietf.org/html/draft-ietf-oauth-discovery-07
         well_known_uri = ".well-known/openid-configuration"
-        if not issuer.endswith("/"):
-            issuer = issuer + "/"
         parsed_url = urlparse.urlparse(issuer)
         updated_url = urlparse.urljoin(parsed_url.path, well_known_uri)
         parsed_url_list = list(parsed_url)
@@ -332,23 +330,13 @@ class KeyCache(object):
 
         # Get the keys URL from the openid-configuration
         jwks_uri = data['jwks_uri']
-
-        # Now, get the keys
-        if not insecure:
-            parsed_url = urlparse.urlparse(jwks_uri)
-            if parsed_url.scheme != "https":
-                raise NonHTTPSIssuer("jwks_uri is not over HTTPS, insecure!")
         response = request.urlopen(request.Request(jwks_uri, headers=headers))
 
         # Get the cache data from the headers
         cache_timer = 0
         headers = response.info()
         if "Cache-Control" in headers:
-            # Parse out the max-age, if it's there.
-            if "max-age" in headers['Cache-Control']:
-                match = re.search(r".*max-age=(\d+)", headers['Cache-Control'])
-                if match:
-                    cache_timer = int(match.group(1))
+            pass
         # Minimum cache time of 10 minutes, no matter what the remote says
         cache_timer = max(cache_timer, config.get_int("cache_lifetime"))
 
@@ -356,20 +344,6 @@ class KeyCache(object):
         # Loop through each key, looking for the right key id
         public_key = ""
         raw_key = None
-
-        # If there is no kid in the header, then just take the first key?
-        if key_id == None:
-            if len(keys_data['keys']) != 1:
-                raise NotImplementedError("No kid in header, but multiple keys in "
-                                          "response from certs server.  Don't know which key to use!")
-            else:
-                raw_key = keys_data['keys'][0]
-        else:
-            # Find the right key
-            for key in keys_data['keys']:
-                if key['kid'] == key_id:
-                    raw_key = key
-                    break
 
         if raw_key == None:
             raise MissingKeyException("Unable to find key at issuer {}".format(jwks_uri))
