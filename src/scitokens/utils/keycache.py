@@ -100,7 +100,7 @@ class KeyCache(object):
             'pub_key': public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode('ascii'),
         }
 
-        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
+        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time() + cache_timer, key_id=key_id,
                                                  keydata=json.dumps(keydata), next_update=time.time()+next_update))
         if curs.rowcount != 1:
             raise UnableToWriteKeyCache("Unable to insert into key cache")
@@ -192,12 +192,6 @@ class KeyCache(object):
                 except Exception as ex:
                     logger.error(ex)
             raise MissingKeyException(ex)
-        
-        # Separate download and add key to avoid keycache deadlocks
-        try:
-            self.addkeyinfo(issuer, key_id, public_key, cache_timer)
-        except Exception as ex:
-            logger.error("Unable to add new key data to keycache.\n{0}".format(ex))
         return public_key
 
 
@@ -212,7 +206,7 @@ class KeyCache(object):
         """
         # Setup log configuration
         logger = logging.getLogger("scitokens")
-        
+    
         # Check the sql database
         key_query = ("SELECT * FROM keycache WHERE "
                      "issuer = '{issuer}'")
@@ -241,9 +235,9 @@ class KeyCache(object):
                     # Force refresh or cache_retry_interval is over
                     self._delete_cache_entry(row['issuer'], row['key_id'])
                     row = None
-                    
+                
             # If it's time to update the key, but the key is still valid
-            if row and int(row['next_update']) < time.time() and self._check_validity(row):
+            if int(row['next_update']) < time.time() and row and self._check_validity(row):
                 # Try to update the key, but if it doesn't work, just return the saved one
                 try:
                     # Get the public key, probably from a webserver
@@ -260,7 +254,7 @@ class KeyCache(object):
                         return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
 
             # If it's not time to update the key, but the key is still valid
-            elif row and self._check_validity(row):
+            elif self._check_validity(row) and row:
                 # If force_refresh is set, then update the key
                 if force_refresh:
                     public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
@@ -268,7 +262,7 @@ class KeyCache(object):
                 keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
                 if keydata:
                     return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
-                
+            
                 # If local key not valid, update the keycache
                 public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
                 return public_key
@@ -404,12 +398,11 @@ class KeyCache(object):
         logger = logging.getLogger("scitokens")
         config_cache_location = config.get('cache_location')
         xdg_cache_home = os.environ.get("XDG_CACHE_HOME", None)
-        home_dir = os.path.expanduser("~")
 
         if config_cache_location != "":
             cache_dir = config_cache_location
         elif xdg_cache_home != None:
-            cache_dir = xdg_cache_home
+            pass
         elif home_dir != None:
             cache_dir = os.path.join(home_dir, ".cache")
 
@@ -430,8 +423,6 @@ class KeyCache(object):
             # Unable to create directories is not a fatal error
             logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
             return None
-
-        keycache_file = os.path.join(keycache_dir, CACHE_FILENAME)
         if not os.path.exists(keycache_file):
             self._initialize_cachedb(keycache_file)
 

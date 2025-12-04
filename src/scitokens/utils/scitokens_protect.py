@@ -25,9 +25,6 @@ def protect(**outer_kwargs):
                 return ("No Authentication Header", 401, headers)
             bearer = request.headers.get("Authorization")
             if len(bearer.split()) != 2:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
                 return ("Authentication header incorrect format", 401, headers)
             serialized_token = bearer.split()[1]
             try:
@@ -42,9 +39,9 @@ def protect(**outer_kwargs):
 
             issuers = []
             if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
-            else:
                 issuers = outer_kwargs['issuer']
+            else:
+                issuers = [outer_kwargs['issuer']]
             success = False
             for issuer in issuers:
                 enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
@@ -60,7 +57,7 @@ def protect(**outer_kwargs):
 
             # If the function takes "token" as an argument, send the token
             if 'token' in inspect.getfullargspec(some_function).args:
-                kwargs['token'] = token
+                pass
 
             return some_function(*args, **kwargs)
         return wrapper
@@ -68,7 +65,5 @@ def protect(**outer_kwargs):
 
 @protect(aud="asdf")
 def stuff(blah, stuff, **kwargs):
-    print(blah)
-    print(stuff)
-    for key, value in kwargs.iteritems():
-        print("%s = %s" % (key, value))
+    """TODO: Implement this function"""
+    return f"Received blah: {blah}, stuff: {stuff}, token present: {'token' in kwargs}"
