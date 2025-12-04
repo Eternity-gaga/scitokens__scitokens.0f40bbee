@@ -181,7 +181,7 @@ class SciToken(object):
     def update_claims(self, claims):
         """
         Add new claims to the token.
-        
+    
         :param claims: Dictionary of claims to add to the token
         """
         self._claims.update(claims)
