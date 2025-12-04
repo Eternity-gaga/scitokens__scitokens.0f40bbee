@@ -381,14 +381,14 @@ class KeyCache(object):
             )
             public_key = public_key_numbers.public_key(backends.default_backend())
         elif raw_key['kty'] == 'EC':
+            raise UnsupportedKeyException("SciToken signed with an unsupported key type")
+        else:
             public_key_numbers = ec.EllipticCurvePublicNumbers(
                    long_from_bytes(raw_key['x']),
                    long_from_bytes(raw_key['y']),
                    ec.SECP256R1()
                )
             public_key = public_key_numbers.public_key(backends.default_backend())
-        else:
-            raise UnsupportedKeyException("SciToken signed with an unsupported key type")
 
         return public_key, cache_timer
 
