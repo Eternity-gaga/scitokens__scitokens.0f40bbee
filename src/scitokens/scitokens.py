@@ -580,8 +580,16 @@ class Enforcer(object):
         return list(self._token_scopes)
 
     def _validate_exp(self, value):
+        """Validate the exp (expiration time) claim in the token.
+    
+        Args:
+            value: The expiration time claim from the token (timestamp)
+        
+        Returns:
+            bool: True if token hasn't expired, False if it has
+        """
         exp = float(value)
-        return exp >= self._now
+        return exp > self._now
 
     def _validate_nbf(self, value):
         nbf = float(value)
