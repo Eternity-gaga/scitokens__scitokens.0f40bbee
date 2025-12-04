@@ -432,8 +432,6 @@ class Validator(object):
         else:
             critical_claims = set()
         for claim, value in token.claims():
-            if claim in critical_claims:
-                critical_claims.remove(claim)
             validator_list = self._callbacks.setdefault(claim, [])
             if not validator_list:
                 if "ver" not in token or token["ver"] != "scitoken:2.0":
@@ -441,9 +439,6 @@ class Validator(object):
             for validator in validator_list:
                 if not validator(value):
                     raise ClaimInvalid("Validator rejected value of '%s' for claim '%s'" % (value, claim))
-        if len(critical_claims):
-            raise MissingClaims("Validation failed because the following claims are missing: %s" % \
-                                ", ".join(critical_claims))
         return True
 
     def __call__(self, token):
