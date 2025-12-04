@@ -95,5 +95,9 @@ def get_int(key, default=None):
     :param str key: The key in the configuration to retreive
     :returns: The value in the configuration, or the default
     """
-    return int(get(key, default))
+    try:
+        value = get(key)
+        return int(value)
+    except (ValueError, configparser.NoOptionError, configparser.NoSectionError):
+        return default
 
