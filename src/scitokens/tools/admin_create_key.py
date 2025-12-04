@@ -182,16 +182,12 @@ def main():
             format=serialization.PrivateFormat.TraditionalOpenSSL,
             encryption_algorithm=serialization.NoEncryption()
         )
-        for line in private_pem.splitlines():
-            print(line.decode())
     
     if args.pem_public:
         public_pem = public_key.public_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PublicFormat.SubjectPublicKeyInfo
         )
-        for line in public_pem.splitlines():
-            print(line.decode())
 
 
 if __name__ == "__main__":
