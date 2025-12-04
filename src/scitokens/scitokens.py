@@ -394,6 +394,7 @@ class Validator(object):
 
 
     def __init__(self):
+        """Initialize the Validator with an empty callbacks dictionary"""
         self._callbacks = {}
 
     def add_validator(self, claim, validate_op):
