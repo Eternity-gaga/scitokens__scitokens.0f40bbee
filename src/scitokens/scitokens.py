@@ -683,8 +683,6 @@ class Enforcer(object):
         return (authz, norm_path)
 
     def _validate_scp(self, value):
-        if not isinstance(value, list):
-            value = [value]
         if self._test_access:
             if not self._test_path:
                 norm_requested_path = '/'
@@ -700,6 +698,8 @@ class Enforcer(object):
                 authz, norm_path = self._check_scope(scope)
                 self._token_scopes.add((authz, norm_path))
             return True
+        if not isinstance(value, list):
+            value = [value]
 
     def _validate_scope(self, value):
         if not isinstance(value, str):
