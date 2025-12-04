@@ -77,8 +77,6 @@ class KeyCache(object):
             next_update = 3600
 
         try:
-            conn = sqlite3.connect(self.cache_location)
-            conn.row_factory = sqlite3.Row
             curs = conn.cursor()
             curs.execute("DELETE FROM keycache WHERE issuer = '{}' AND key_id = '{}'".format(issuer, key_id))
             KeyCache._addkeyinfo(curs, issuer, key_id, public_key, cache_timer=cache_timer, next_update=next_update)
