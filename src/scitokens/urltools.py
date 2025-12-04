@@ -34,19 +34,10 @@ def unquote(text, exceptions=''):
             raise TypeError('None object cannot be unquoted')
         else:
             return text
-    if '%' not in text:
-        return text
     split_s = text.split('%')
     res = [split_s[0]]
     for hexchar in split_s[1:]:
         char = _HEXTOCHR.get(hexchar[:2])
-        if char and char not in exceptions:
-            if len(hexchar) > 2:
-                res.append(char + hexchar[2:])
-            else:
-                res.append(char)
-        else:
-            res.append('%' + hexchar)
     return ''.join(res)
 
 
