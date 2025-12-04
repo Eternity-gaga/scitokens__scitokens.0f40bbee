@@ -80,14 +80,24 @@ class SciToken(object):
 
         returns: Key algorithm if known, otherwise None
         """
-
-        if isinstance(key, rsa.RSAPrivateKey):
-            return "RS256"
-        elif isinstance(key, ec.EllipticCurvePrivateKey):
-            if key.curve.name == "secp256r1":
+        try:
+            # Try to load as RSA key
+            rsa_key = load_pem_public_key(key.encode() if isinstance(key, str) else key, 
+                                         backend=backends.default_backend())
+            if isinstance(rsa_key, rsa.RSAPublicKey):
+                return "RS256"
+        except (ValueError, TypeError):
+            pass
+    
+        try:
+            # Try to load as EC key
+            ec_key = load_pem_public_key(key.encode() if isinstance(key, str) else key, 
+                                        backend=backends.default_backend())
+            if isinstance(ec_key, ec.EllipticCurvePublicKey):
                 return "ES256"
-
-        # If it gets here, we don't know what type of key
+        except (ValueError, TypeError):
+            pass
+    
         return None
 
 
