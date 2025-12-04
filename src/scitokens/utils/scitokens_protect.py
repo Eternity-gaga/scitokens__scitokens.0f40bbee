@@ -18,50 +18,49 @@ def protect(**outer_kwargs):
     def real_decorator(some_function):
         @wraps(some_function)
         def wrapper(*args, **kwargs):
-            if 'Authorization' not in request.headers:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("No Authentication Header", 401, headers)
-            bearer = request.headers.get("Authorization")
-            if len(bearer.split()) != 2:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Authentication header incorrect format", 401, headers)
-            serialized_token = bearer.split()[1]
+            """TODO: Implement this function"""
+            # Get the authorization header
+            auth_header = request.headers.get("Authorization", None)
+            if not auth_header:
+                return {"error": "No authorization header provided"}, 401
+    
+            # Extract the token from the header
             try:
-                token = scitokens.SciToken.deserialize(serialized_token, audience = outer_kwargs['audience'])
+                token = auth_header.split()[1]
+            except IndexError:
+                return {"error": "Malformed authorization header"}, 401
+    
+            # Validate the token
+            try:
+                scitoken = scitokens.SciToken.deserialize(token)
+        
+                # Check issuer if specified
+                if 'issuer' in outer_kwargs:
+                    if scitoken['iss'] != outer_kwargs['issuer']:
+                        return {"error": "Invalid token issuer"}, 403
+        
+                # Check audience if specified
+                if 'audience' in outer_kwargs:
+                    if isinstance(outer_kwargs['audience'], list):
+                        if scitoken['aud'] not in outer_kwargs['audience']:
+                            return {"error": "Invalid token audience"}, 403
+                    elif scitoken['aud'] != outer_kwargs['audience']:
+                        return {"error": "Invalid token audience"}, 403
+        
+                # Check scope if specified
+                if 'scope' in outer_kwargs:
+                    if outer_kwargs['scope'] not in scitoken['scope']:
+                        return {"error": "Insufficient scope"}, 403
+        
+                # If the wrapped function accepts a token parameter, pass it
+                if 'token' in inspect.signature(some_function).parameters:
+                    kwargs['token'] = scitoken
+            
             except Exception as e:
-                print(str(e))
                 traceback.print_exc()
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Unable to deserialize: %{}".format(str(e)), 401, headers)
-
-            issuers = []
-            if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
-            else:
-                issuers = outer_kwargs['issuer']
-            success = False
-            for issuer in issuers:
-                enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
-                authz, path = outer_kwargs['scope'].split(":")
-                if enforcer.test(token, authz, path):
-                    success = True
-                    break
-            if not success:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Validation incorrect: {}".format(enforcer.last_failure), 403, headers)
-
-            # If the function takes "token" as an argument, send the token
-            if 'token' in inspect.getfullargspec(some_function).args:
-                kwargs['token'] = token
-
+                return {"error": "Invalid token: {}".format(str(e))}, 403
+    
+            # Call the original function
             return some_function(*args, **kwargs)
         return wrapper
     return real_decorator
