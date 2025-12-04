@@ -293,11 +293,9 @@ class KeyCache(object):
         """
         Check the key to see if it has expired
         """
-        # Make sure the key hasn't expired
-        if key_info['expiration'] <= time.time():
-            return False
-        else:
-            return True
+        current_time = time.time()
+        expiration_time = key_info['expiration']
+        return current_time < expiration_time
 
     @staticmethod
     def _get_issuer_publickey(issuer, key_id=None, insecure=False):
