@@ -17,12 +17,11 @@ def add_args():
     """
     Generate the ArgumentParser object for the CLI.
     """
-    parser = argparse.ArgumentParser(description='Verify a new SciToken')
-    parser.add_argument('token', type=str, nargs=1, help='The serialized string of SciToken')
-    parser.add_argument('-v', '--verbose', action='store_true')
-
-    args = parser.parse_args()
-    return args
+    parser = argparse.ArgumentParser(description="Verify a SciToken")
+    parser.add_argument("token", nargs=1, help="The SciToken to verify")
+    parser.add_argument("-v", "--verbose", action="store_true", 
+                       help="Print verbose output including claims")
+    return parser.parse_args()
 
 
 def main():
