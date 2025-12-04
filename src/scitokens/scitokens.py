@@ -488,28 +488,28 @@ class Enforcer(object):
     _versions_understood = [ 1, "scitoken:2.0" ]
 
     def __init__(self, issuer, audience=None):
+        """Initialize the Enforcer with issuer and optional audience.
+
+        :param str issuer: The expected issuer for tokens to be validated
+        :param str audience: The expected audience for tokens. If None, audience validation is disabled.
+        """
         self._issuer = issuer
-        self.last_failure = None
-        if not self._issuer:
-            raise EnforcementError("Issuer must be specified.")
         self._audience = audience
-        self._test_access = False
-        self._test_authz = None
-        self._test_path = None
-        self._token_scopes = set()
-        self._now = 0
         self._validator = Validator()
+        self._reset_state()
+
+        # Add the standard validators
         self._validator.add_validator("exp", self._validate_exp)
         self._validator.add_validator("nbf", self._validate_nbf)
         self._validator.add_validator("iss", self._validate_iss)
         self._validator.add_validator("iat", self._validate_iat)
         self._validator.add_validator("aud", self._validate_aud)
-        self._validator.add_validator("scp", self._validate_scp)
-        self._validator.add_validator("scope", self._validate_scope)
-        self._validator.add_validator("jti", self._validate_jti)
-        self._validator.add_validator("sub", self._validate_sub)
         self._validator.add_validator("ver", self._validate_ver)
         self._validator.add_validator("opt", self._validate_opt)
+        self._validator.add_validator("sub", self._validate_sub)
+        self._validator.add_validator("jti", self._validate_jti)
+        self._validator.add_validator("scp", self._validate_scp)
+        self._validator.add_validator("scope", self._validate_scope)
 
     def _reset_state(self):
         """
