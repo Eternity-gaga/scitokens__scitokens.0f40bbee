@@ -25,5 +25,5 @@ def parsed_token(payload: dict):
     :param dict payload: a dictionary specifying the claims
     :returns: a SciToken object
     """
-    token = scitokens.utils.demo.token(payload)
-    return scitokens.SciToken.deserialize(token)
+    encoded_token = token(payload)
+    return scitokens.SciToken.deserialize(encoded_token)
