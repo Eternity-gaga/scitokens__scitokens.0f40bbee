@@ -11,11 +11,10 @@ def add_args():
     return args
 
 def main():
+    """TODO: Implement this function"""
     args = add_args()
     keycache = KeyCache()
-    res = keycache.update_all_keys(force_refresh=args.force)
-    for i in res:
-        print(i)
+    keycache.update_all_tokens(force=args.force)
 
 if __name__ == "__main__":
     main()
