@@ -36,26 +36,25 @@ def add_args():
     """
     Generate the ArgumentParser object for the CLI.
     """
-    parser = argparse.ArgumentParser(description='Format a given public key (or create one from a private key) in the format needed for OAuth2 issuer')
+    parser = argparse.ArgumentParser(description="Generate oauth2 certs file from given keys or create new keys.")
     
-    # Mutual exclude.  Either give the private keyfile, or public, but not both, and at least 1
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument('--private-keyfile',
-                        help='Location of the unencrypted private key file')
-    group.add_argument('--public-keyfile',
-                        help='Location of a public key file')
-    group.add_argument('--create-keys',
-                        help='Create the private and public keys',
-                        action='store_true')
+    # Key input options (mutually exclusive)
+    key_input_group = parser.add_mutually_exclusive_group(required=True)
+    key_input_group.add_argument("--private-keyfile", help="Path to private key file")
+    key_input_group.add_argument("--public-keyfile", help="Path to public key file")
+    key_input_group.add_argument("--create-keys", action="store_true", help="Create new keys")
     
-    parser.add_argument('--jwks-public', help='Print the JWK formatted public key', action='store_true')
-    parser.add_argument('--jwks-private', help='Print the JWK formatted private key', action='store_true')
-    parser.add_argument('--pem-private', help='Print the PEM formatted private key', action='store_true')
-    parser.add_argument('--pem-public', help='Print the PEM formatted public key', action='store_true')
-    parser.add_argument('--ec', help='Use eliptical curve cryptograph', action='store_true')
-
-    args = parser.parse_args()
-    return args
+    # Key type option
+    parser.add_argument("--ec", action="store_true", help="Use EC keys instead of RSA (only with --create-keys)")
+    
+    # Output format options
+    output_group = parser.add_argument_group("Output format options")
+    output_group.add_argument("--jwks-public", action="store_true", help="Output public key in JWKS format")
+    output_group.add_argument("--jwks-private", action="store_true", help="Output private key in JWKS format")
+    output_group.add_argument("--pem-public", action="store_true", help="Output public key in PEM format")
+    output_group.add_argument("--pem-private", action="store_true", help="Output private key in PEM format")
+    
+    return parser.parse_args()
 
 
 def main():
