@@ -410,8 +410,9 @@ class Validator(object):
         The validator should return ``True`` if the value is acceptable and ``False``
         otherwise.
         """
-        validator_list = self._callbacks.setdefault(claim, [])
-        validator_list.append(validate_op)
+        if claim not in self._callbacks:
+            self._callbacks[claim] = []
+        self._callbacks[claim].append(validate_op)
 
     def validate(self, token, critical_claims=None):
         """
