@@ -209,8 +209,6 @@ class SciToken(object):
         """
         Check if the claim exists in the SciToken
         """
-        if claim in self._claims:
-            return True
         if claim in self._verified_claims:
             return True
         return False
