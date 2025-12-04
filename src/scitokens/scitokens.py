@@ -253,6 +253,29 @@ class SciToken(object):
         Given a serialized key and a set of UNVERIFIED headers, return
         a corresponding private key object.
         """
+        if not key_serialized:
+            raise MissingKeyException("No key provided for deserialization")
+
+        try:
+            key = load_pem_private_key(
+                key_serialized,
+                password=None,
+                backend=backends.default_backend()
+            )
+        except ValueError as ve:
+            raise UnsupportedKeyException(f"Failed to load private key: {str(ve)}")
+
+        # Verify key type matches expected algorithm if specified in headers
+        if 'alg' in unverified_headers:
+            alg = unverified_headers['alg']
+            if alg == "RS256" and not isinstance(key, rsa.RSAPrivateKey):
+                raise UnsupportedKeyException("Key is not an RSA private key as expected")
+            elif alg == "ES256" and not isinstance(key, ec.EllipticCurvePrivateKey):
+                raise UnsupportedKeyException("Key is not an EC private key as expected")
+            elif alg not in ["RS256", "ES256"]:
+                raise UnsupportedKeyException(f"Unsupported algorithm: {alg}")
+
+        return key
 
     @staticmethod
     def deserialize(serialized_token, audience=None, require_key=False, insecure=False, public_key=None):
