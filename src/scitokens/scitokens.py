@@ -535,31 +535,20 @@ class Enforcer(object):
         current enforcer context.
         """
         self._reset_state()
-        self._test_access = True
-
-        critical_claims = set(["scope"])
-        # Check for the older "scp" attribute
-        if 'scope' not in token and 'scp' in token:
-            critical_claims = set(["scp"])
-        
-        # In scitokens 2.0, some claims are required
-        if 'ver' in token and token['ver'] == "scitoken:2.0":
-            critical_claims.update(['aud', 'ver'])
-
-        if not path and (authz in self._authz_requiring_path):
-            raise InvalidPathError("Enforcer provided with an empty path.")
-        if path and not path.startswith("/"):
-            raise InvalidPathError("Enforcer was given an invalid relative path to test; absolute path required.")
-
-        self._test_path = path
         self._test_authz = authz
-        self.last_failure = None
+        self._test_path = path
+        self._test_access = True
+    
         try:
+            critical_claims = set(["scope"])
+            # Check for the older "scp" attribute
+            if 'scope' not in token and 'scp' in token:
+                critical_claims = set(["scp"])
             self._validator.validate(token, critical_claims=critical_claims)
-        except ValidationFailure as validation_failure:
-            self.last_failure = str(validation_failure)
+            return True
+        except ValidationFailure as verify_fail:
+            self.last_failure = str(verify_fail)
             return False
-        return True
 
     def generate_acls(self, token):
         """
