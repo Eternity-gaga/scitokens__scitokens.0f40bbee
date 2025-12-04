@@ -55,8 +55,7 @@ class SciToken(object):
         elif derived_alg and not algorithm:
             self._key_alg = derived_alg
         elif derived_alg and algorithm and derived_alg != algorithm:
-            error_str = ("Key provided reports algorithm type: {0}, ".format(derived_alg) +
-                         "while scitoken creation argument was {0}".format(algorithm))
+            error_str = ("Key provided reports algorithm type: {0}, ".format(derived_alg) + "while scitoken creation argument was {0}".format(algorithm))
             raise UnsupportedKeyException(error_str)
         elif key and algorithm:
             self._key_alg = algorithm
