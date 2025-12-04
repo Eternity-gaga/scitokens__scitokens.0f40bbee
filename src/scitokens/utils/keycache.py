@@ -102,8 +102,6 @@ class KeyCache(object):
 
         curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
                                                  keydata=json.dumps(keydata), next_update=time.time()+next_update))
-        if curs.rowcount != 1:
-            raise UnableToWriteKeyCache("Unable to insert into key cache")
 
     def _parse_key_data(self, issuer, kid, keydata):
         """
@@ -293,11 +291,9 @@ class KeyCache(object):
         """
         Check the key to see if it has expired
         """
-        # Make sure the key hasn't expired
-        if key_info['expiration'] <= time.time():
-            return False
-        else:
-            return True
+        current_time = time.time()
+        expiration_time = key_info['expiration']
+        return current_time < expiration_time
 
     @staticmethod
     def _get_issuer_publickey(issuer, key_id=None, insecure=False):
