@@ -500,11 +500,6 @@ class KeyCache(object):
         pubkey = self.getkeyinfo(issuer, key_id, force_refresh=force_refresh)
         if pubkey is None:
             return None
-    
-        pubkey_pem = pubkey.public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo
-        )
         return pubkey_pem
     
 
