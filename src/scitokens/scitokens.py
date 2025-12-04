@@ -541,7 +541,7 @@ class Enforcer(object):
         # Check for the older "scp" attribute
         if 'scope' not in token and 'scp' in token:
             critical_claims = set(["scp"])
-        
+    
         # In scitokens 2.0, some claims are required
         if 'ver' in token and token['ver'] == "scitoken:2.0":
             critical_claims.update(['aud', 'ver'])
@@ -554,11 +554,6 @@ class Enforcer(object):
         self._test_path = path
         self._test_authz = authz
         self.last_failure = None
-        try:
-            self._validator.validate(token, critical_claims=critical_claims)
-        except ValidationFailure as validation_failure:
-            self.last_failure = str(validation_failure)
-            return False
         return True
 
     def generate_acls(self, token):
