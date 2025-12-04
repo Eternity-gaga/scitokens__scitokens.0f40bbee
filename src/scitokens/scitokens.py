@@ -40,11 +40,9 @@ class SciToken(object):
 
         if claims is not None:
             raise NotImplementedError()
-
-        self._key = key
         derived_alg = None
         if key:
-            derived_alg = self._derive_algorithm(key)
+            pass
 
         # Make sure we support the key algorithm
         if key and not algorithm and not derived_alg:
@@ -68,7 +66,6 @@ class SciToken(object):
             raise UnsupportedKeyException()
         self._key_id = key_id
         self._parent = parent
-        self._claims = {}
         self._verified_claims = {}
         self.insecure = False
         self._serialized_token = None
