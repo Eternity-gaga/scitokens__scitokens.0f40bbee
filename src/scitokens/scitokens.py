@@ -28,7 +28,8 @@ class SciToken(object):
     An object representing the contents of a SciToken.
     """
 
-    def __init__(self, key=None, algorithm=None, key_id=None, parent=None, claims=None):
+    def __init__(self, key=None, algorithm=None, key_id=None, parent=None,
+        claims=None):
         """
         Construct a SciToken object.
 
@@ -37,41 +38,22 @@ class SciToken(object):
         :param str key_id: A string representing the Key ID that is used at the issuer
         :param parent: Parent SciToken that will be chained
         """
-
-        if claims is not None:
-            raise NotImplementedError()
-
         self._key = key
-        derived_alg = None
-        if key:
-            derived_alg = self._derive_algorithm(key)
-
-        # Make sure we support the key algorithm
-        if key and not algorithm and not derived_alg:
-            # We don't know the key algorithm
-            raise UnsupportedKeyException("Key was given for SciToken, but algorithm was not "
-                                          "passed to SciToken creation and it cannot be derived "
-                                          "from the provided key")
-        elif derived_alg and not algorithm:
-            self._key_alg = derived_alg
-        elif derived_alg and algorithm and derived_alg != algorithm:
-            error_str = ("Key provided reports algorithm type: {0}, ".format(derived_alg) +
-                         "while scitoken creation argument was {0}".format(algorithm))
-            raise UnsupportedKeyException(error_str)
-        elif key and algorithm:
-            self._key_alg = algorithm
-        else:
-            # If key is not specified, and neither is algorithm
-            self._key_alg = algorithm if algorithm is not None else config.get('default_alg')
-
-        if self._key_alg not in ["RS256", "ES256"]:
-            raise UnsupportedKeyException()
         self._key_id = key_id
         self._parent = parent
-        self._claims = {}
         self._verified_claims = {}
-        self.insecure = False
+        self._claims = claims if claims is not None else {}
         self._serialized_token = None
+    
+        # Determine the algorithm
+        if algorithm is not None:
+            self._key_alg = algorithm
+        elif key is not None:
+            self._key_alg = self._derive_algorithm(key)
+            if self._key_alg is None:
+                self._key_alg = "RS256"  # Default algorithm
+        else:
+            self._key_alg = "RS256"  # Default algorithm
 
     @staticmethod
     def _derive_algorithm(key):
