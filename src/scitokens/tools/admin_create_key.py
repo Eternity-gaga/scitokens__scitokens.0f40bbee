@@ -63,36 +63,13 @@ def main():
     Given a set of command line parameters, generate a corresponding oauth2 certs file.
     """
     args = add_args()
+    
     private_key = None
     public_key = None
     
-    
-    
-    if args.private_keyfile:
-        with open(args.private_keyfile, 'rb') as key_file:
-            private_key = serialization.load_pem_private_key(
-                key_file.read(),
-                password=None,
-                backend=default_backend()
-            )
-            public_key = private_key.public_key()
-    elif args.public_keyfile:
-        # Check for conflicting arguments
-        if args.jwks_private or args.pem_private:
-            raise Exception("Only given public key on command line, cannot output private keys")
-        
-        with open(args.public_keyfile, "rb") as key_file:
-            public_key = serialization.load_pem_public_key(
-                key_file.read(),
-                backend=default_backend()
-            )
-    elif args.create_keys:
-        # Create the private key
+    if args.create_keys:
         if args.ec:
-            private_key = ec.generate_private_key(
-                ec.SECP256R1(),
-                backend=default_backend()
-            )
+            private_key = ec.generate_private_key(ec.SECP256R1(), default_backend())
         else:
             private_key = rsa.generate_private_key(
                 public_exponent=65537,
@@ -100,98 +77,111 @@ def main():
                 backend=default_backend()
             )
         public_key = private_key.public_key()
+    elif args.private_keyfile:
+        with open(args.private_keyfile, "rb") as key_file:
+            private_key = serialization.load_pem_private_key(
+                key_file.read(),
+                password=None,
+                backend=default_backend()
+            )
+        public_key = private_key.public_key()
+    elif args.public_keyfile:
+        with open(args.public_keyfile, "rb") as key_file:
+            public_key = serialization.load_pem_public_key(
+                key_file.read(),
+                backend=default_backend()
+            )
     
-
-    # Get the public numbers
-    public_numbers = public_key.public_numbers()
-
-    # Hash the public "n", and use it for the Key ID (kid)
-    digest = hashes.Hash(hashes.SHA256(), backend=default_backend())
-    if args.ec:
-        digest.update(bytes_from_long(public_numbers.x))
-    else:
-        digest.update(bytes_from_long(public_numbers.n))
-    kid = binascii.hexlify(digest.finalize())
-
-    # Shorten the kid to 4 characters
-    kid = kid[:4]
-
-    if args.jwks_public:
-        if args.ec:
-            jwk_public_key = {'keys': [
-                {
-                    "alg": "ES256",
-                    "crv": "P-256",
-                    "x": string_from_long(public_numbers.x),
-                    "y": string_from_long(public_numbers.y),
-                    "kty": "EC",
-                    "use": "sig",
-                    "kid": kid.decode('utf-8')
-                }
-            ]}
-        else:
-            jwk_public_key = {'keys': [
-                {
-                    "alg": "RS256",
-                    "n": string_from_long(public_numbers.n),
-                    "e": string_from_long(public_numbers.e),
-                    "kty": "RSA",
-                    "use": "sig",
-                    "kid": kid.decode('utf-8')
-                }
-            ]}
-        print(json.dumps(jwk_public_key, sort_keys=True,
-                        indent=4, separators=(',', ': ')))
-    
-    if args.jwks_private:
-        private_numbers = private_key.private_numbers()
-        
-        if args.ec:
-            jwk_private_key = {'keys': [
-                {
-                    'kty': 'EC',
-                    "crv": "P-256",
-                    'kid': kid.decode('utf-8'),
-                    "x": string_from_long(private_numbers.public_numbers.x),
-                    "y": string_from_long(private_numbers.public_numbers.y),
-                    'd': string_from_long(private_numbers.private_value)
-                }
-            ]}
-        else:
-            jwk_private_key = {'keys': [
-                {
-                    'kty': 'RSA',
-                    "alg":"RS256",
-                    'kid': kid.decode('utf-8'),
-                    "n": string_from_long(private_numbers.public_numbers.n),
-                    "e": string_from_long(private_numbers.public_numbers.e),
-                    'p': string_from_long(private_numbers.p),
-                    'q': string_from_long(private_numbers.q),
-                    'd': string_from_long(private_numbers.d),
-                    'dp': string_from_long(private_numbers.dmp1),
-                    'dq': string_from_long(private_numbers.dmq1),
-                    'qi': string_from_long(private_numbers.iqmp),
-                }
-            ]}
-        print(json.dumps(jwk_private_key, sort_keys=True,
-                        indent=4, separators=(',', ': ')))
-    
-    if args.pem_private:
-        private_pem = private_key.private_bytes(
+    # Handle PEM output requests
+    if args.pem_private and private_key:
+        pem = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.TraditionalOpenSSL,
+            format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.NoEncryption()
         )
-        for line in private_pem.splitlines():
-            print(line.decode())
+        print(pem.decode('utf-8'))
     
-    if args.pem_public:
-        public_pem = public_key.public_bytes(
+    if args.pem_public and public_key:
+        pem = public_key.public_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PublicFormat.SubjectPublicKeyInfo
         )
-        for line in public_pem.splitlines():
-            print(line.decode())
+        print(pem.decode('utf-8'))
+    
+    # Handle JWK output requests
+    if (args.jwks_public or args.jwks_private) and public_key:
+        if isinstance(public_key, rsa.RSAPublicKey):
+            numbers = public_key.public_numbers()
+            jwk = {
+                "kty": "RSA",
+                "alg": "RS256",
+                "n": base64.urlsafe_b64encode(
+                    bytes_from_long(numbers.n)
+                ).decode('utf-8').rstrip("="),
+                "e": base64.urlsafe_b64encode(
+                    bytes_from_long(numbers.e)
+                ).decode('utf-8').rstrip("="),
+                "use": "sig"
+            }
+        elif isinstance(public_key, ec.EllipticCurvePublicKey):
+            numbers = public_key.public_numbers()
+            jwk = {
+                "kty": "EC",
+                "alg": "ES256",
+                "crv": "P-256",
+                "x": base64.urlsafe_b64encode(
+                    bytes_from_long(numbers.x)
+                ).decode('utf-8').rstrip("="),
+                "y": base64.urlsafe_b64encode(
+                    bytes_from_long(numbers.y)
+                ).decode('utf-8').rstrip("="),
+                "use": "sig"
+            }
+        
+        # Add key ID (kid) based on public key fingerprint
+        pub_bytes = public_key.public_bytes(
+            encoding=serialization.Encoding.DER,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        digest = hashes.Hash(hashes.SHA256(), backend=default_backend())
+        digest.update(pub_bytes)
+        kid = digest.finalize().hex()
+        jwk["kid"] = kid
+        
+        if args.jwks_public:
+            print(json.dumps({"keys": [jwk]}, indent=2))
+        
+        if args.jwks_private and private_key:
+            if isinstance(private_key, rsa.RSAPrivateKey):
+                private_numbers = private_key.private_numbers()
+                jwk.update({
+                    "d": base64.urlsafe_b64encode(
+                        bytes_from_long(private_numbers.d)
+                    ).decode('utf-8').rstrip("="),
+                    "p": base64.urlsafe_b64encode(
+                        bytes_from_long(private_numbers.p)
+                    ).decode('utf-8').rstrip("="),
+                    "q": base64.urlsafe_b64encode(
+                        bytes_from_long(private_numbers.q)
+                    ).decode('utf-8').rstrip("="),
+                    "dp": base64.urlsafe_b64encode(
+                        bytes_from_long(private_numbers.dmp1)
+                    ).decode('utf-8').rstrip("="),
+                    "dq": base64.urlsafe_b64encode(
+                        bytes_from_long(private_numbers.dmq1)
+                    ).decode('utf-8').rstrip("="),
+                    "qi": base64.urlsafe_b64encode(
+                        bytes_from_long(private_numbers.iqmp)
+                    ).decode('utf-8').rstrip("="),
+                })
+            elif isinstance(private_key, ec.EllipticCurvePrivateKey):
+                private_numbers = private_key.private_numbers()
+                jwk.update({
+                    "d": base64.urlsafe_b64encode(
+                        bytes_from_long(private_numbers.private_value)
+                    ).decode('utf-8').rstrip("="),
+                })
+            print(json.dumps({"keys": [jwk]}, indent=2))
 
 
 if __name__ == "__main__":
