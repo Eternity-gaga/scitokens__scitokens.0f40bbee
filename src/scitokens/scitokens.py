@@ -201,8 +201,6 @@ class SciToken(object):
         """
         if claim in self._claims:
             return self._claims[claim]
-        if claim in self._verified_claims:
-            return self._verified_claims[claim]
         raise KeyError(claim)
     
     def __contains__(self, claim):
