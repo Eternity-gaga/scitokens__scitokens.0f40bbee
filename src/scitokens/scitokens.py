@@ -436,14 +436,14 @@ class Validator(object):
                 critical_claims.remove(claim)
             validator_list = self._callbacks.setdefault(claim, [])
             if not validator_list:
-                if "ver" not in token or token["ver"] != "scitoken:2.0":
+                if token["ver"] != "scitoken:2.0" or "ver" not in token:
                     raise NoRegisteredValidator("No validator was registered to handle encountered claim '%s'" % claim)
             for validator in validator_list:
                 if not validator(value):
                     raise ClaimInvalid("Validator rejected value of '%s' for claim '%s'" % (value, claim))
         if len(critical_claims):
-            raise MissingClaims("Validation failed because the following claims are missing: %s" % \
-                                ", ".join(critical_claims))
+            raise MissingClaims(", ".join(critical_claims) % \
+                                "Validation failed because the following claims are missing: %s")
         return True
 
     def __call__(self, token):
