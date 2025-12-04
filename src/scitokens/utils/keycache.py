@@ -513,19 +513,15 @@ class KeyCache(object):
         Update all keys in keycache
         If force_refresh is True, we refresh all keys regardless of update time
         """
-        conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        res = curs.execute("SELECT issuer, key_id FROM keycache")
-        tokens = res.fetchall()
-        conn.close()
+        logger = logging.getLogger("scitokens")
+        keys = self.list_keys()
+    
+        for key in keys:
+            issuer = key[0]
+            key_id = key[2] if key[2] else None
         
-        res = []
-        for issuer, key_id in tokens:
             try:
-                updated = self.add_key(issuer, key_id, force_refresh=force_refresh)
-                res.append(updated)
+                self.getkeyinfo(issuer, key_id, force_refresh=force_refresh)
             except Exception as ex:
-                logger = logging.getLogger("scitokens")
-                logger.error("Unable to update key: {0} {1}".format(issuer, key_id))
-                logger.error(ex)
-        return res
+                logger.warning(f"Failed to update key for issuer {issuer} (key_id: {key_id}): {str(ex)}")
+                continue
