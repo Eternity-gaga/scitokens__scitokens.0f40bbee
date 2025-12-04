@@ -564,20 +564,30 @@ class Enforcer(object):
     def generate_acls(self, token):
         """
         Given a SciToken object and the expected issuer, return the valid ACLs.
+    
+        Returns a set of tuples in the form (authz, path) where:
+        - authz is the authorization type (e.g. "read", "write")
+        - path is the normalized path that the authorization applies to
         """
         self._reset_state()
-
+    
+        # Validate the token to populate _token_scopes
         critical_claims = set(["scope"])
-        # Check for the older "scp" attribute
+        # Check for older "scp" attribute
         if 'scope' not in token and 'scp' in token:
             critical_claims = set(["scp"])
-
+    
+        # In scitokens 2.0, some claims are required
+        if 'ver' in token and token['ver'] == "scitoken:2.0":
+            critical_claims.update(['aud', 'ver'])
+    
         try:
             self._validator.validate(token, critical_claims=critical_claims)
-        except ValidationFailure as verify_fail:
-            self.last_failure = str(verify_fail)
-            raise
-        return list(self._token_scopes)
+        except ValidationFailure as validation_failure:
+            self.last_failure = str(validation_failure)
+            return set()
+    
+        return self._token_scopes
 
     def _validate_exp(self, value):
         exp = float(value)
