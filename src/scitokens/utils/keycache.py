@@ -192,12 +192,6 @@ class KeyCache(object):
                 except Exception as ex:
                     logger.error(ex)
             raise MissingKeyException(ex)
-        
-        # Separate download and add key to avoid keycache deadlocks
-        try:
-            self.addkeyinfo(issuer, key_id, public_key, cache_timer)
-        except Exception as ex:
-            logger.error("Unable to add new key data to keycache.\n{0}".format(ex))
         return public_key
 
 
