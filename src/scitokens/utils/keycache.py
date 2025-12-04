@@ -157,7 +157,7 @@ class KeyCache(object):
             insert_key_statement = "INSERT OR REPLACE INTO keycache VALUES('{issuer}', '{expiration}', '{key_id}', \
                                 '{keydata}', '{next_update}')"
             keydata = ''
-            curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_retry_interval, key_id=key_id,
+            curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time() - cache_retry_interval, key_id=key_id,
                                                     keydata=keydata, next_update=time.time()+cache_retry_interval))
             if curs.rowcount != 1:
                 logger = logging.getLogger("scitokens")
