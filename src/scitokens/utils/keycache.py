@@ -47,10 +47,6 @@ class KeyCache(object):
     Object that persistently caches signing keys associated with a token issuer endpoint.
     """
 
-    def __init__(self):
-        # Check for the cache
-        self.cache_location = self._get_cache_file()
-
     @staticmethod
     def getinstance():
         """
@@ -60,50 +56,6 @@ class KeyCache(object):
         if KEYCACHE_INSTANCE is None:
             KEYCACHE_INSTANCE = KeyCache()
         return KEYCACHE_INSTANCE
-
-    def addkeyinfo(self, issuer, key_id, public_key, cache_timer=0, next_update=0):
-        """
-        Add a single, known public key to the cache.
-
-        :param str issuer: URI of the issuer
-        :param str key_id: Key Identifier
-        :param public_key: Cryptography public_key object
-        :param int cache_timer: Cache lifetime of the public_key
-        :param int next_update: Seconds until next update time
-        """
-
-        # If the next_update is 0, then set it to 1 hour
-        if next_update == 0:
-            next_update = 3600
-
-        try:
-            conn = sqlite3.connect(self.cache_location)
-            conn.row_factory = sqlite3.Row
-            curs = conn.cursor()
-            curs.execute("DELETE FROM keycache WHERE issuer = '{}' AND key_id = '{}'".format(issuer, key_id))
-            KeyCache._addkeyinfo(curs, issuer, key_id, public_key, cache_timer=cache_timer, next_update=next_update)
-            conn.commit()
-            conn.close()
-        except Exception as ex:
-            logger = logging.getLogger("scitokens")
-            logger.error(f'Keycache file is immutable. Detailed error: {ex}')
-
-    @staticmethod
-    def _addkeyinfo(curs, issuer, key_id, public_key, cache_timer=0, next_update=0):
-        """
-        Given an open database cursor to a key cache, insert a key.
-        """
-        # Add the key to the cache
-        insert_key_statement = "INSERT OR REPLACE INTO keycache VALUES('{issuer}', '{expiration}', '{key_id}', \
-                               '{keydata}', '{next_update}')"
-        keydata = {
-            'pub_key': public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode('ascii'),
-        }
-
-        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
-                                                 keydata=json.dumps(keydata), next_update=time.time()+next_update))
-        if curs.rowcount != 1:
-            raise UnableToWriteKeyCache("Unable to insert into key cache")
 
     def _parse_key_data(self, issuer, kid, keydata):
         """
@@ -127,25 +79,29 @@ class KeyCache(object):
 
             self._delete_cache_entry(issuer, kid)
             return None
+    
 
-
-    def _delete_cache_entry(self, issuer, key_id):
+    def update_all_keys(self, force_refresh=False):
         """
-        Delete a cache entry
+        Update all keys in keycache
+        If force_refresh is True, we refresh all keys regardless of update time
         """
-        # Open the connection to the database
-        try:
-            conn = sqlite3.connect(self.cache_location)
-            curs = conn.cursor()
-            curs.execute("DELETE FROM keycache WHERE issuer = '{}' AND key_id = '{}'".format(issuer,
-                        key_id))
-            conn.commit()
-            conn.close()
-        except Exception as ex:
-            logger = logging.getLogger("scitokens")
-            logger.error(f'Keycache file is immutable. Detailed error: {ex}')
-     
-            
+        conn = sqlite3.connect(self.cache_location)
+        curs = conn.cursor()
+        res = curs.execute("SELECT issuer, key_id FROM keycache")
+        tokens = res.fetchall()
+        conn.close()
+        
+        res = []
+        for issuer, key_id in tokens:
+            try:
+                updated = self.add_key(issuer, key_id, force_refresh=force_refresh)
+                res.append(updated)
+            except Exception as ex:
+                logger = logging.getLogger("scitokens")
+                logger.error("Unable to update key: {0} {1}".format(issuer, key_id))
+                logger.error(ex)
+        return res
     def _add_negative_cache_entry(self, issuer, key_id, cache_retry_interval):
         """
         Add a negative cache entry
@@ -167,6 +123,66 @@ class KeyCache(object):
         except Exception as ex:
             logger = logging.getLogger("scitokens")
             logger.error(f'Keycache file is immutable. Detailed error: {ex}')
+
+
+    def add_key(self, issuer, key_id, force_refresh=False):
+        """
+        Add a key or update an existing one in keycache
+        """
+        pubkey = self.getkeyinfo(issuer, key_id, force_refresh=force_refresh)
+        if pubkey is None:
+            return None
+    
+        pubkey_pem = pubkey.public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        return pubkey_pem
+
+
+    def _get_cache_file(self):
+        """
+        Get the Cache file location
+
+        1. Configuration cache location
+        2. $XDG_CACHE_HOME
+        3. .cache subdirectory of home directory as returned by the password database
+        """
+        logger = logging.getLogger("scitokens")
+        config_cache_location = config.get('cache_location')
+        xdg_cache_home = os.environ.get("XDG_CACHE_HOME", None)
+        home_dir = os.path.expanduser("~")
+
+        if config_cache_location != "":
+            cache_dir = config_cache_location
+        elif xdg_cache_home != None:
+            cache_dir = xdg_cache_home
+        elif home_dir != None:
+            cache_dir = os.path.join(home_dir, ".cache")
+
+        if not os.path.exists(cache_dir):
+            try:
+                os.makedirs(cache_dir)
+            except OSError as ose:
+                # Unable to create a cache is not a fatal error
+                logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
+                # If we couldn't create the cache directory, just return, nothing more to do here
+                return None
+
+        keycache_dir = os.path.join(cache_dir, "scitokens")
+        try:
+            if not os.path.exists(keycache_dir):
+                os.makedirs(keycache_dir)
+        except OSError as ose:
+            # Unable to create directories is not a fatal error
+            logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
+            return None
+
+        keycache_file = os.path.join(keycache_dir, CACHE_FILENAME)
+        if not os.path.exists(keycache_file):
+            self._initialize_cachedb(keycache_file)
+
+        return keycache_file
 
 
     def _download_and_add_key(self, issuer, key_id, insecure, force_refresh, cache_retry_interval):
@@ -199,105 +215,101 @@ class KeyCache(object):
         except Exception as ex:
             logger.error("Unable to add new key data to keycache.\n{0}".format(ex))
         return public_key
+    
 
-
-    def getkeyinfo(self, issuer, key_id=None, insecure=False, force_refresh=False, cache_retry_interval=300):
+    def remove_key(self, issuer, key_id):
         """
-        Get the key information
-
-        :param str issuer: The issuer URI
-        :param str key_id: Text key id to identify the key
-        :param bool insecure: Whether insecure methods are acceptable (defaults to False).
-        :returns: None if no key is found.  Else, returns the public key
+        Remove a specific key from keycache
         """
-        # Setup log configuration
-        logger = logging.getLogger("scitokens")
+        conn = sqlite3.connect(self.cache_location)
+        curs = conn.cursor()
         
-        # Check the sql database
-        key_query = ("SELECT * FROM keycache WHERE "
-                     "issuer = '{issuer}'")
-        if key_id != None:
-            key_query += " AND key_id = '{key_id}'"
-        row = None
+        res = curs.execute("SELECT * FROM keycache WHERE issuer = ? AND key_id = ?", [issuer, key_id])
+        if res.fetchone() is None:
+            conn.close()
+            return False
+        
+        res = curs.execute("DELETE FROM keycache WHERE issuer = ? AND key_id = ?", [issuer, key_id])
+        res = curs.fetchall()
+        conn.commit()
+        conn.close()
+        return True
+
+    @staticmethod
+    def _initialize_cachedb(sql_file):
+        """
+        Create a simple flat sqllite cache
+        """
+        conn = sqlite3.connect(sql_file)
+        curs = conn.cursor()
+
+        # Create cache table
+        curs.execute ("CREATE TABLE keycache ("
+                      "issuer text NOT NULL,"
+                      "expiration integer NOT NULL,"
+                      "key_id text,"
+                      "keydata text NOT NULL,"
+                      "next_update integer NOT NULL,"
+                      "PRIMARY KEY (issuer, key_id))")
+        # Save (commit) the changes
+        conn.commit()
+
+        # We can also close the connection if we are done with it.
+        # Just be sure any changes have been committed or they will be lost.
+        conn.close()
+
+    @staticmethod
+    def _addkeyinfo(curs, issuer, key_id, public_key, cache_timer=0, next_update=0):
+        """
+        Given an open database cursor to a key cache, insert a key.
+        """
+        # Add the key to the cache
+        insert_key_statement = "INSERT OR REPLACE INTO keycache VALUES('{issuer}', '{expiration}', '{key_id}', \
+                               '{keydata}', '{next_update}')"
+        keydata = {
+            'pub_key': public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode('ascii'),
+        }
+
+        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
+                                                 keydata=json.dumps(keydata), next_update=time.time()+next_update))
+        if curs.rowcount != 1:
+            raise UnableToWriteKeyCache("Unable to insert into key cache")
+
+    def __init__(self):
+        # Check for the cache
+        self.cache_location = self._get_cache_file()
+
+
+    def list_keys(self):
+        """
+        List all keys in keycache
+        """
+        conn = sqlite3.connect(self.cache_location)
+        curs = conn.cursor()
+        res = curs.execute("SELECT issuer, DATETIME(expiration, 'unixepoch'), key_id, keydata, DATETIME(next_update, 'unixepoch') FROM keycache")
+        tokens = res.fetchall()
+        
+        conn.close()
+        return tokens
+
+
+    def _delete_cache_entry(self, issuer, key_id):
+        """
+        Delete a cache entry
+        """
+        # Open the connection to the database
         try:
             conn = sqlite3.connect(self.cache_location)
-            conn.row_factory = sqlite3.Row
             curs = conn.cursor()
-            curs.execute(key_query.format(issuer=issuer, key_id=key_id))
-            row = curs.fetchone()
+            curs.execute("DELETE FROM keycache WHERE issuer = '{}' AND key_id = '{}'".format(issuer,
+                        key_id))
             conn.commit()
             conn.close()
         except Exception as ex:
+            logger = logging.getLogger("scitokens")
             logger.error(f'Keycache file is immutable. Detailed error: {ex}')
-
-        if row != None:
-            # Check if record is negative cache
-            if row['keydata'] == '':
-                # Negative Cache Handling
-                if not force_refresh and row['next_update'] > time.time():
-                    logger.warning("Retry in {} seconds".format(int(row['next_update'] - time.time())))
-                    return None
-                else:
-                    # Force refresh or cache_retry_interval is over
-                    self._delete_cache_entry(row['issuer'], row['key_id'])
-                    row = None
-                    
-            # If it's time to update the key, but the key is still valid
-            if row and int(row['next_update']) < time.time() and self._check_validity(row):
-                # Try to update the key, but if it doesn't work, just return the saved one
-                try:
-                    # Get the public key, probably from a webserver
-                    public_key, cache_timer = self._get_issuer_publickey(issuer, key_id, insecure)
-
-                    # Get the sqllite connection again
-                    self.addkeyinfo(issuer, key_id, public_key, cache_timer)
-                    return public_key
-                except Exception as ex:
-                    logger.warning("Unable to get key triggered by next update: {0}".format(str(ex)))
-                    keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
-                    # Upgrade proof
-                    if keydata:
-                        return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
-
-            # If it's not time to update the key, but the key is still valid
-            elif row and self._check_validity(row):
-                # If force_refresh is set, then update the key
-                if force_refresh:
-                    public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
-
-                keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
-                if keydata:
-                    return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
-                
-                # If local key not valid, update the keycache
-                public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
-                return public_key
-
-
-            # If it's not time to update the key, and the key is not valid
-            elif row:
-
-                # Delete the row
-                # If it gets to this point, then there is a row for the key, but it's:
-                # - Not valid anymore
-                self._delete_cache_entry(row['issuer'], row['key_id'])
-                    # If key is a negative cache
-
-        # If it reaches here, then no key was found in the SQL
-        public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
-        return public_key
-
-
-    @classmethod
-    def _check_validity(cls, key_info):
-        """
-        Check the key to see if it has expired
-        """
-        # Make sure the key hasn't expired
-        if key_info['expiration'] <= time.time():
-            return False
-        else:
-            return True
+     
+            
 
     @staticmethod
     def _get_issuer_publickey(issuer, key_id=None, insecure=False):
@@ -393,139 +405,127 @@ class KeyCache(object):
         return public_key, cache_timer
 
 
-    def _get_cache_file(self):
+    def getkeyinfo(self, issuer, key_id=None, insecure=False, force_refresh=False, cache_retry_interval=300):
         """
-        Get the Cache file location
+        Get the key information
 
-        1. Configuration cache location
-        2. $XDG_CACHE_HOME
-        3. .cache subdirectory of home directory as returned by the password database
+        :param str issuer: The issuer URI
+        :param str key_id: Text key id to identify the key
+        :param bool insecure: Whether insecure methods are acceptable (defaults to False).
+        :returns: None if no key is found.  Else, returns the public key
         """
+        # Setup log configuration
         logger = logging.getLogger("scitokens")
-        config_cache_location = config.get('cache_location')
-        xdg_cache_home = os.environ.get("XDG_CACHE_HOME", None)
-        home_dir = os.path.expanduser("~")
-
-        if config_cache_location != "":
-            cache_dir = config_cache_location
-        elif xdg_cache_home != None:
-            cache_dir = xdg_cache_home
-        elif home_dir != None:
-            cache_dir = os.path.join(home_dir, ".cache")
-
-        if not os.path.exists(cache_dir):
-            try:
-                os.makedirs(cache_dir)
-            except OSError as ose:
-                # Unable to create a cache is not a fatal error
-                logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
-                # If we couldn't create the cache directory, just return, nothing more to do here
-                return None
-
-        keycache_dir = os.path.join(cache_dir, "scitokens")
+        
+        # Check the sql database
+        key_query = ("SELECT * FROM keycache WHERE "
+                     "issuer = '{issuer}'")
+        if key_id != None:
+            key_query += " AND key_id = '{key_id}'"
+        row = None
         try:
-            if not os.path.exists(keycache_dir):
-                os.makedirs(keycache_dir)
-        except OSError as ose:
-            # Unable to create directories is not a fatal error
-            logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
-            return None
-
-        keycache_file = os.path.join(keycache_dir, CACHE_FILENAME)
-        if not os.path.exists(keycache_file):
-            self._initialize_cachedb(keycache_file)
-
-        return keycache_file
-
-    @staticmethod
-    def _initialize_cachedb(sql_file):
-        """
-        Create a simple flat sqllite cache
-        """
-        conn = sqlite3.connect(sql_file)
-        curs = conn.cursor()
-
-        # Create cache table
-        curs.execute ("CREATE TABLE keycache ("
-                      "issuer text NOT NULL,"
-                      "expiration integer NOT NULL,"
-                      "key_id text,"
-                      "keydata text NOT NULL,"
-                      "next_update integer NOT NULL,"
-                      "PRIMARY KEY (issuer, key_id))")
-        # Save (commit) the changes
-        conn.commit()
-
-        # We can also close the connection if we are done with it.
-        # Just be sure any changes have been committed or they will be lost.
-        conn.close()
-
-
-    def list_keys(self):
-        """
-        List all keys in keycache
-        """
-        conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        res = curs.execute("SELECT issuer, DATETIME(expiration, 'unixepoch'), key_id, keydata, DATETIME(next_update, 'unixepoch') FROM keycache")
-        tokens = res.fetchall()
-        
-        conn.close()
-        return tokens
-    
-
-    def remove_key(self, issuer, key_id):
-        """
-        Remove a specific key from keycache
-        """
-        conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        
-        res = curs.execute("SELECT * FROM keycache WHERE issuer = ? AND key_id = ?", [issuer, key_id])
-        if res.fetchone() is None:
+            conn = sqlite3.connect(self.cache_location)
+            conn.row_factory = sqlite3.Row
+            curs = conn.cursor()
+            curs.execute(key_query.format(issuer=issuer, key_id=key_id))
+            row = curs.fetchone()
+            conn.commit()
             conn.close()
+        except Exception as ex:
+            logger.error(f'Keycache file is immutable. Detailed error: {ex}')
+
+        if row != None:
+            # Check if record is negative cache
+            if row['keydata'] == '':
+                # Negative Cache Handling
+                if not force_refresh and row['next_update'] > time.time():
+                    logger.warning("Retry in {} seconds".format(int(row['next_update'] - time.time())))
+                    return None
+                else:
+                    # Force refresh or cache_retry_interval is over
+                    self._delete_cache_entry(row['issuer'], row['key_id'])
+                    row = None
+                    
+            # If it's time to update the key, but the key is still valid
+            if row and int(row['next_update']) < time.time() and self._check_validity(row):
+                # Try to update the key, but if it doesn't work, just return the saved one
+                try:
+                    # Get the public key, probably from a webserver
+                    public_key, cache_timer = self._get_issuer_publickey(issuer, key_id, insecure)
+
+                    # Get the sqllite connection again
+                    self.addkeyinfo(issuer, key_id, public_key, cache_timer)
+                    return public_key
+                except Exception as ex:
+                    logger.warning("Unable to get key triggered by next update: {0}".format(str(ex)))
+                    keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
+                    # Upgrade proof
+                    if keydata:
+                        return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
+
+            # If it's not time to update the key, but the key is still valid
+            elif row and self._check_validity(row):
+                # If force_refresh is set, then update the key
+                if force_refresh:
+                    public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
+
+                keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
+                if keydata:
+                    return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
+                
+                # If local key not valid, update the keycache
+                public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
+                return public_key
+
+
+            # If it's not time to update the key, and the key is not valid
+            elif row:
+
+                # Delete the row
+                # If it gets to this point, then there is a row for the key, but it's:
+                # - Not valid anymore
+                self._delete_cache_entry(row['issuer'], row['key_id'])
+                    # If key is a negative cache
+
+        # If it reaches here, then no key was found in the SQL
+        public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
+        return public_key
+
+    def addkeyinfo(self, issuer, key_id, public_key, cache_timer=0, next_update=0):
+        """
+        Add a single, known public key to the cache.
+
+        :param str issuer: URI of the issuer
+        :param str key_id: Key Identifier
+        :param public_key: Cryptography public_key object
+        :param int cache_timer: Cache lifetime of the public_key
+        :param int next_update: Seconds until next update time
+        """
+
+        # If the next_update is 0, then set it to 1 hour
+        if next_update == 0:
+            next_update = 3600
+
+        try:
+            conn = sqlite3.connect(self.cache_location)
+            conn.row_factory = sqlite3.Row
+            curs = conn.cursor()
+            curs.execute("DELETE FROM keycache WHERE issuer = '{}' AND key_id = '{}'".format(issuer, key_id))
+            KeyCache._addkeyinfo(curs, issuer, key_id, public_key, cache_timer=cache_timer, next_update=next_update)
+            conn.commit()
+            conn.close()
+        except Exception as ex:
+            logger = logging.getLogger("scitokens")
+            logger.error(f'Keycache file is immutable. Detailed error: {ex}')
+
+
+    @classmethod
+    def _check_validity(cls, key_info):
+        """
+        Check the key to see if it has expired
+        """
+        # Make sure the key hasn't expired
+        if key_info['expiration'] <= time.time():
             return False
-        
-        res = curs.execute("DELETE FROM keycache WHERE issuer = ? AND key_id = ?", [issuer, key_id])
-        res = curs.fetchall()
-        conn.commit()
-        conn.close()
-        return True
-
-
-    def add_key(self, issuer, key_id, force_refresh=False):
-        """
-        Add a key or update an existing one in keycache
-        """
-        pubkey = self.getkeyinfo(issuer, key_id, force_refresh=force_refresh)
-        if pubkey is None:
-            return None
-    
-        pubkey_pem = pubkey.public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo
-        )
-        return pubkey_pem
-    
-
-    def update_all_keys(self, force_refresh=False):
-        """
-        Update all keys in keycache
-        If force_refresh is True, we refresh all keys regardless of update time
-        """
-        conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        res = curs.execute("SELECT issuer, key_id FROM keycache")
-        tokens = res.fetchall()
-        conn.close()
-        
-        res = []
-        for issuer, key_id in tokens:
-            try:
-                updated = self.add_key(issuer, key_id, force_refresh=force_refresh)
-                res.append(updated)
-            except Exception as ex:
-                logger = logging.getLogger("scitokens")
-                logger.error("Unable to update key: {0} {1}".format(issuer, key_id))
-                logger.error(ex)
-        return res
+        else:
+            return True
