@@ -116,17 +116,18 @@ class KeyCache(object):
 
         :returns str: encoded public key, otherwise None
         """
-
-        # First, get the key data
-        try:
-            return json.loads(keydata)['pub_key']
-        except ValueError:
-            logging.exception("Unable to parse JSON stored in keycache.  "
-                              "This likely means the database format needs"
-                              "to be updated, which we will now do automatically")
-
-            self._delete_cache_entry(issuer, kid)
+        if not keydata:
             return None
+        
+        try:
+            key_dict = json.loads(keydata)
+            if 'pub_key' in key_dict:
+                return key_dict['pub_key']
+        except (ValueError, TypeError) as e:
+            logger = logging.getLogger("scitokens")
+            logger.warning(f"Failed to parse key data for issuer {issuer}, kid {kid}: {str(e)}")
+            return None
+        return None
 
 
     def _delete_cache_entry(self, issuer, key_id):
@@ -465,13 +466,27 @@ class KeyCache(object):
         """
         List all keys in keycache
         """
-        conn = sqlite3.connect(self.cache_location)
-        curs = conn.cursor()
-        res = curs.execute("SELECT issuer, DATETIME(expiration, 'unixepoch'), key_id, keydata, DATETIME(next_update, 'unixepoch') FROM keycache")
-        tokens = res.fetchall()
-        
-        conn.close()
-        return tokens
+        keys = []
+        try:
+            conn = sqlite3.connect(self.cache_location)
+            conn.row_factory = sqlite3.Row
+            curs = conn.cursor()
+            curs.execute("SELECT * FROM keycache")
+            rows = curs.fetchall()
+            for row in rows:
+                key_info = {
+                    'issuer': row['issuer'],
+                    'expiration': row['expiration'],
+                    'key_id': row['key_id'],
+                    'keydata': row['keydata'],
+                    'next_update': row['next_update']
+                }
+                keys.append(key_info)
+            conn.close()
+        except Exception as ex:
+            logger = logging.getLogger("scitokens")
+            logger.error(f'Error listing keys from keycache: {ex}')
+        return keys
     
 
     def remove_key(self, issuer, key_id):
