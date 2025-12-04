@@ -541,10 +541,6 @@ class Enforcer(object):
         # Check for the older "scp" attribute
         if 'scope' not in token and 'scp' in token:
             critical_claims = set(["scp"])
-        
-        # In scitokens 2.0, some claims are required
-        if 'ver' in token and token['ver'] == "scitoken:2.0":
-            critical_claims.update(['aud', 'ver'])
 
         if not path and (authz in self._authz_requiring_path):
             raise InvalidPathError("Enforcer provided with an empty path.")
