@@ -408,10 +408,6 @@ class KeyCache(object):
 
         if config_cache_location != "":
             cache_dir = config_cache_location
-        elif xdg_cache_home != None:
-            cache_dir = xdg_cache_home
-        elif home_dir != None:
-            cache_dir = os.path.join(home_dir, ".cache")
 
         if not os.path.exists(cache_dir):
             try:
