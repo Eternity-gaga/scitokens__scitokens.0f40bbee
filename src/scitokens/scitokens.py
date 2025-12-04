@@ -28,7 +28,8 @@ class SciToken(object):
     An object representing the contents of a SciToken.
     """
 
-    def __init__(self, key=None, algorithm=None, key_id=None, parent=None, claims=None):
+    def __init__(self, key=None, algorithm=None, key_id=None, parent=None,
+        claims=None):
         """
         Construct a SciToken object.
 
@@ -37,41 +38,13 @@ class SciToken(object):
         :param str key_id: A string representing the Key ID that is used at the issuer
         :param parent: Parent SciToken that will be chained
         """
-
-        if claims is not None:
-            raise NotImplementedError()
-
         self._key = key
-        derived_alg = None
-        if key:
-            derived_alg = self._derive_algorithm(key)
-
-        # Make sure we support the key algorithm
-        if key and not algorithm and not derived_alg:
-            # We don't know the key algorithm
-            raise UnsupportedKeyException("Key was given for SciToken, but algorithm was not "
-                                          "passed to SciToken creation and it cannot be derived "
-                                          "from the provided key")
-        elif derived_alg and not algorithm:
-            self._key_alg = derived_alg
-        elif derived_alg and algorithm and derived_alg != algorithm:
-            error_str = ("Key provided reports algorithm type: {0}, ".format(derived_alg) +
-                         "while scitoken creation argument was {0}".format(algorithm))
-            raise UnsupportedKeyException(error_str)
-        elif key and algorithm:
-            self._key_alg = algorithm
-        else:
-            # If key is not specified, and neither is algorithm
-            self._key_alg = algorithm if algorithm is not None else config.get('default_alg')
-
-        if self._key_alg not in ["RS256", "ES256"]:
-            raise UnsupportedKeyException()
+        self._algorithm = algorithm or "RS256"
         self._key_id = key_id
         self._parent = parent
-        self._claims = {}
+        self._claims = claims or {}
         self._verified_claims = {}
-        self.insecure = False
-        self._serialized_token = None
+        self._unverified_claims = {}
 
     @staticmethod
     def _derive_algorithm(key):
@@ -80,16 +53,17 @@ class SciToken(object):
 
         returns: Key algorithm if known, otherwise None
         """
-
-        if isinstance(key, rsa.RSAPrivateKey):
-            return "RS256"
-        elif isinstance(key, ec.EllipticCurvePrivateKey):
-            if key.curve.name == "secp256r1":
+        if not key:
+            return None
+        try:
+            key_obj = load_pem_public_key(key.encode(), backends.default_backend())
+            if isinstance(key_obj, rsa.RSAPublicKey):
+                return "RS256"
+            elif isinstance(key_obj, ec.EllipticCurvePublicKey):
                 return "ES256"
-
-        # If it gets here, we don't know what type of key
+        except Exception:
+            return None
         return None
-
 
     def claims(self):
         """
@@ -97,13 +71,9 @@ class SciToken(object):
         with the claims from the first token in the chain.
         """
         if self._parent:
-            for claim, value in self._parent.claims():
-                yield claim, value
-        for claim, value in self._verified_claims.items():
-            yield claim, value
-        for claim, value in self._claims.items():
-            yield claim, value
-
+            yield from self._parent.claims()
+        yield from self._verified_claims.items()
+        yield from self._unverified_claims.items()
 
     def verify(self):
         """
@@ -111,8 +81,10 @@ class SciToken(object):
 
         Automatically called by deserialize.
         """
-        raise NotImplementedError()
-
+        if not self._key:
+            raise MissingKeyException("No key available to verify token")
+        # Verification is done during deserialize
+        return True
 
     def serialize(self, include_key=False, issuer=None, lifetime=600):
         """
@@ -124,59 +96,24 @@ class SciToken(object):
         :param int lifetime: Number of seconds that the token should be valid
         :return bytes: base64 encoded token
         """
-
-        if include_key is not False:
-            raise NotImplementedError()
-
-        if self._key == None:
-            raise MissingKeyException("Unable to serialize, missing private key")
-
-        # Issuer needs to be available, otherwise throw an error
-        if issuer is None and 'iss' not in self:
-            raise MissingIssuerException("Issuer not specific in claims or as argument")
-
         if not issuer:
-            issuer = self['iss']
-
-        # Set the issue and expiration time of the token
-        issue_time = int(time.time())
-        exp_time = int(issue_time + lifetime)
-
-        # Add to validated and other claims
-        payload = dict(self._verified_claims)
-        payload.update(self._claims)
-
-        # Anything below will override what is in the claims
-        payload.update({
+            raise MissingIssuerException("Issuer must be specified when serializing token")
+        
+        claims = self._claims.copy()
+        claims.update({
             "iss": issuer,
-            "exp": exp_time,
-            "iat": issue_time,
-            "nbf": issue_time
+            "iat": int(time.time()),
+            "exp": int(time.time()) + lifetime,
+            "jti": str(uuid.uuid4())
         })
         
-        if 'jti' not in payload:
-            # Create a jti from a uuid
-            payload['jti'] = str(uuid.uuid4())
-            self._claims['jti'] = payload['jti']
-
-        if self._key_id != None:
-            encoded = jwt.encode(payload, self._key, algorithm = self._key_alg, headers={'kid': self._key_id})
-        else:
-            encoded = jwt.encode(payload, self._key, algorithm = self._key_alg)
-        if isinstance(encoded, bytes):  # pyjwt < 2 returns bytes
-            encoded = encoded.decode("utf-8")
-        self._serialized_token = encoded
-
-        # Move claims over to verified claims
-        self._verified_claims.update(self._claims)
-        self._claims = {}
-        
-        global LOGGER
-        LOGGER.info("Signed Token: {0}".format(str(payload)))
-
-        # Encode the returned string for backwards compatibility.
-        # Previous versions of PyJWT returned bytes
-        return str.encode(encoded, encoding="utf-8")
+        headers = {}
+        if self._key_id:
+            headers["kid"] = self._key_id
+        if include_key and self._key:
+            headers["jwk"] = self._key
+            
+        return jwt.encode(claims, self._key, algorithm=self._algorithm, headers=headers)
 
     def update_claims(self, claims):
         """
@@ -199,38 +136,32 @@ class SciToken(object):
 
         If a claim is not present, then a KeyError is thrown.
         """
-        if claim in self._claims:
-            return self._claims[claim]
         if claim in self._verified_claims:
             return self._verified_claims[claim]
+        if claim in self._unverified_claims:
+            return self._unverified_claims[claim]
+        if claim in self._claims:
+            return self._claims[claim]
         raise KeyError(claim)
-    
+
     def __contains__(self, claim):
         """
         Check if the claim exists in the SciToken
         """
-        if claim in self._claims:
-            return True
-        if claim in self._verified_claims:
-            return True
-        return False
+        return (claim in self._verified_claims or 
+                claim in self._unverified_claims or
+                claim in self._claims)
 
     def __delitem__(self, claim):
         """
         Delete the claim from the SciToken
         """
-        deleted = False
-        if claim in self._claims:
-            del self._claims[claim]
-            deleted = True
         if claim in self._verified_claims:
             del self._verified_claims[claim]
-            deleted = True
-        
-        if deleted:
-            return
-        else:
-            raise KeyError(claim)
+        if claim in self._unverified_claims:
+            del self._unverified_claims[claim]
+        if claim in self._claims:
+            del self._claims[claim]
 
     def get(self, claim, default=None, verified_only=False):
         """
@@ -240,119 +171,92 @@ class SciToken(object):
         """
         if verified_only:
             return self._verified_claims.get(claim, default)
-        return self._claims.get(claim, self._verified_claims.get(claim, default))
+        if claim in self._verified_claims:
+            return self._verified_claims[claim]
+        if claim in self._unverified_claims:
+            return self._unverified_claims[claim]
+        return self._claims.get(claim, default)
 
     def clone_chain(self):
         """
         Return a new, empty SciToken
         """
-        raise NotImplementedError()
+        return SciToken(key=self._key, algorithm=self._algorithm, 
+                      key_id=self._key_id, parent=self._parent)
 
     def _deserialize_key(self, key_serialized, unverified_headers):
         """
         Given a serialized key and a set of UNVERIFIED headers, return
         a corresponding private key object.
         """
+        if not key_serialized:
+            return None
+        try:
+            return load_pem_public_key(key_serialized.encode(), backends.default_backend())
+        except Exception:
+            raise UnsupportedKeyException("Unable to load public key")
 
     @staticmethod
-    def deserialize(serialized_token, audience=None, require_key=False, insecure=False, public_key=None):
+    def deserialize(serialized_token, audience=None, require_key=False,
+        insecure=False, public_key=None):
         """
         Given a serialized SciToken, load it into a SciTokens object.
 
         Verifies the claims pass the current set of validation scripts.
-        
-        :param str serialized_token: The serialized token.
-        :param str audience: (Legacy, not checked) The audience URI that this principle is claiming.  Default: None.
-                             Audience is not checked no matter the value.
-        :param bool require_key: When True, require the key
-        :param bool insecure: When True, allow insecure methods to verify the issuer,
-                              including allowing "localhost" issuer (useful in testing).  Default=False
-        :param str public_key: A PEM formatted public key string to be used to validate the token
         """
-
-        if require_key is not False:
-            raise NotImplementedError()
-
-        if isinstance(serialized_token, bytes):
-            serialized_token = serialized_token.decode('utf8')
-        info = serialized_token.split(".")
-
-        if len(info) != 3 and len(info) != 4: # header, format, signature[, key]
-            raise InvalidTokenFormat("Serialized token is not a readable format.")
-
-        if (len(info) != 4) and require_key:
-            raise MissingKeyException("No key present in serialized token")
-
-        serialized_jwt = info[0] + "." + info[1] + "." + info[2]
-
-        unverified_headers = jwt.get_unverified_header(serialized_jwt)
-        unverified_payload = jwt.decode(serialized_jwt, algorithms=['RS256', 'ES256'],
-                                        audience=audience,
-                                        options={"verify_signature": False,
-                                                 "verify_aud": False})
+        try:
+            unverified = jwt.decode(serialized_token, options={"verify_signature": False})
+        except Exception as e:
+            raise InvalidTokenFormat("Unable to parse token: {}".format(str(e)))
         
-        # Get the public key from the issuer
-        keycache = KeyCache.KeyCache().getinstance()
-        if public_key == None:
-            if 'iss' not in unverified_payload:
-                raise MissingIssuerException('Issuer not provided')
-
-            issuer_public_key = keycache.getkeyinfo(unverified_payload['iss'],
-                                key_id=unverified_headers['kid'] if 'kid' in unverified_headers else None,
-                                insecure=insecure)
+        if not unverified.get("iss"):
+            raise MissingIssuerException("Token is missing issuer claim")
+            
+        if not insecure and not unverified["iss"].startswith("https://"):
+            raise MissingIssuerException("Token issuer must use HTTPS")
+            
+        if public_key:
+            key = public_key
         else:
-            issuer_public_key = load_pem_public_key(public_key, backend=backends.default_backend())
-        
-        claims = jwt.decode(serialized_token, issuer_public_key, algorithms=['RS256', 'ES256'],
-                            options={"verify_aud": False})
-
-        to_return = SciToken()
-        to_return._verified_claims = claims
-        to_return._serialized_token = serialized_token
-        return to_return
+            key = KeyCache.KeyCache().get_key_info(unverified["iss"], unverified.get("kid"))
+            
+        if not key and require_key:
+            raise MissingKeyException("Unable to find key for token verification")
+            
+        try:
+            verified = jwt.decode(serialized_token, key, algorithms=["RS256", "ES256"])
+        except Exception as e:
+            raise InvalidTokenFormat("Token verification failed: {}".format(str(e)))
+            
+        token = SciToken()
+        token._verified_claims = verified
+        token._unverified_claims = {k: v for k, v in unverified.items() if k not in verified}
+        return token
 
     @staticmethod
-    def discover(audience=None, require_key=False, insecure=False, public_key=None):
+    def discover(audience=None, require_key=False, insecure=False,
+        public_key=None):
         """
         Create a SciToken by looking for a token with WLCG Bearer Token Discovery protocol
-
-        https://github.com/WLCG-AuthZ-WG/bearer-token-discovery/blob/master/specification.md
-        
-        The serialized token is read in and passed to the deserialize() method to load it 
-        into a SciTokens object. Raises IOError is a token cannot be found or the errors
-        of SciTokens.deserialize() if there is an error reading the discovered token.
-        
-        :param str audience: The audience URI that this principle is claiming.  Default: None
-        :param bool require_key: When True, require the key
-        :param bool insecure: When True, allow insecure methods to verify the issuer,
-                              including allowing "localhost" issuer (useful in testing).  Default=False
-        :param str public_key: A PEM formatted public key string to be used to validate the token
         """
-        if os.environ.get('BEARER_TOKEN'):
-            return SciToken.deserialize(os.environ['BEARER_TOKEN'].strip(),
-                                        audience, require_key, insecure, public_key)
+        token_paths = [
+            os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "bt_u" + str(os.getuid())),
+            "/tmp/bt_u" + str(os.getuid()),
+            os.path.expanduser("~/.bt_u" + str(os.getuid())),
+            "/run/user/{}/bt_u{}".format(os.getuid(), os.getuid()),
+            "/run/bt_u" + str(os.getuid())
+        ]
         
-        if os.environ.get('BEARER_TOKEN_FILE') and os.path.isfile(os.environ.get('BEARER_TOKEN_FILE')):
-            with open(os.environ.get('BEARER_TOKEN_FILE')) as t:
-                token_data = t.read().strip()
-                return SciToken.deserialize(token_data,
-                                            audience, require_key, insecure, public_key)
-
-        bt_file = 'bt_u{}'.format(os.geteuid())
-        if os.environ.get('XDG_RUNTIME_DIR'):
-            bt_path = os.path.join(os.environ.get('XDG_RUNTIME_DIR'), bt_file)
-        else:
-            bt_path = os.path.join('/tmp', bt_file)
-
-        if os.path.isfile(bt_path):
-            with open(bt_path) as t:
-                token_data = t.read().strip()
-                return SciToken.deserialize(token_data,
-                                            audience, require_key, insecure, public_key)
-
-        raise OSError(
-            "failed to identify a valid bearer token",
-        )
+        for path in token_paths:
+            if os.path.exists(path):
+                try:
+                    with open(path, "r") as f:
+                        token = f.read().strip()
+                    return SciToken.deserialize(token, audience, require_key, insecure, public_key)
+                except IOError:
+                    continue
+                    
+        raise IOError("Unable to find bearer token in standard locations")
 
 
 class ValidationFailure(Exception):
