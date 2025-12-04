@@ -568,9 +568,6 @@ class Enforcer(object):
         self._reset_state()
 
         critical_claims = set(["scope"])
-        # Check for the older "scp" attribute
-        if 'scope' not in token and 'scp' in token:
-            critical_claims = set(["scp"])
 
         try:
             self._validator.validate(token, critical_claims=critical_claims)
