@@ -17,19 +17,20 @@ def add_args():
     """
     Generate the ArgumentParser object for the CLI.
     """
-    parser = argparse.ArgumentParser(description='Create a new SciToken')
-    parser.add_argument('--demo', action='store_true', help='The payload that needs encrypting')
-    parser.add_argument('claims', metavar='C', type=str, nargs='+',
-                        help='Claims in the format key=value')
-    parser.add_argument('--keyfile',
-                        help='Location of the private key file')
-    parser.add_argument('--key_id', help='The string key identifier')
-    parser.add_argument('--issuer', help="Issuer for the token")
-    parser.add_argument('--lifetime', help="Lifetime of the token, in seconds from now. Default: 1200 seconds (20 minutes)",
-                        type=int, default=1200)
-
-    args = parser.parse_args()
-    return args
+    parser = argparse.ArgumentParser(description="Generate a SciToken from command-line inputs")
+    parser.add_argument("--demo", action="store_true",
+                       help="Use demo mode (generates token with test key)")
+    parser.add_argument("--keyfile", type=str,
+                       help="Path to private key file")
+    parser.add_argument("--key_id", type=str, required=True,
+                       help="Key identifier")
+    parser.add_argument("--issuer", type=str, required=True,
+                       help="Issuer name")
+    parser.add_argument("--lifetime", type=int, default=3600,
+                       help="Token lifetime in seconds (default: 3600)")
+    parser.add_argument("--claims", action="append", required=True,
+                       help="Token claims in key=value format (can be specified multiple times)")
+    return parser.parse_args()
 
 
 def main():

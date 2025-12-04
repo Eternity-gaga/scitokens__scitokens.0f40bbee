@@ -46,12 +46,6 @@ def protect(**outer_kwargs):
             else:
                 issuers = outer_kwargs['issuer']
             success = False
-            for issuer in issuers:
-                enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
-                authz, path = outer_kwargs['scope'].split(":")
-                if enforcer.test(token, authz, path):
-                    success = True
-                    break
             if not success:
                 headers = {
                     'WWW-Authenticate': 'Bearer'
