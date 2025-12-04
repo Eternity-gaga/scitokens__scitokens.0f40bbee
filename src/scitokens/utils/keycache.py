@@ -89,21 +89,30 @@ class KeyCache(object):
             logger.error(f'Keycache file is immutable. Detailed error: {ex}')
 
     @staticmethod
-    def _addkeyinfo(curs, issuer, key_id, public_key, cache_timer=0, next_update=0):
+    def _addkeyinfo(curs, issuer, key_id, public_key, cache_timer=0, next_update=0
+        ):
         """
         Given an open database cursor to a key cache, insert a key.
         """
-        # Add the key to the cache
-        insert_key_statement = "INSERT OR REPLACE INTO keycache VALUES('{issuer}', '{expiration}', '{key_id}', \
-                               '{keydata}', '{next_update}')"
-        keydata = {
-            'pub_key': public_key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode('ascii'),
-        }
-
-        curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
-                                                 keydata=json.dumps(keydata), next_update=time.time()+next_update))
-        if curs.rowcount != 1:
-            raise UnableToWriteKeyCache("Unable to insert into key cache")
+        # Convert the public key to PEM format
+        pub_key_pem = public_key.public_bytes(
+            encoding=Encoding.PEM,
+            format=PublicFormat.SubjectPublicKeyInfo
+        ).decode('utf-8')
+    
+        # Create a JSON object containing the public key
+        keydata = json.dumps({'pub_key': pub_key_pem})
+    
+        # Calculate expiration time
+        expiration = time.time() + cache_timer
+    
+        # Insert into database
+        insert_key_statement = """
+            INSERT OR REPLACE INTO keycache 
+            VALUES(?, ?, ?, ?, ?)
+        """
+        curs.execute(insert_key_statement, 
+                    (issuer, expiration, key_id, keydata, next_update))
 
     def _parse_key_data(self, issuer, kid, keydata):
         """
