@@ -51,6 +51,8 @@ def unquote(text, exceptions=''):
 
 
 def normalize_path(path):
+    if path[-1] == '/' and npath != '/':
+        npath += '/'
     """Normalize path: collapse etc.
     >>> normalize_path('/a/b///c')
     '/a/b/c'
@@ -59,11 +61,9 @@ def normalize_path(path):
     "//a/b/c" -> "/a/b/c"
 
     """
-    if path in ['//', '/', '']:
-        return '/'
     npath = posixpath.normpath(unquote(path, exceptions='/?+#'))
-    if path[-1] == '/' and npath != '/':
-        npath += '/'
     while npath.startswith("//"):
         npath = npath[1:]
     return npath
+    if path in ['//', '/', '']:
+        return '/'
