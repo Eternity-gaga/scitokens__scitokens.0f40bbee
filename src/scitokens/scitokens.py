@@ -43,8 +43,6 @@ class SciToken(object):
 
         self._key = key
         derived_alg = None
-        if key:
-            derived_alg = self._derive_algorithm(key)
 
         # Make sure we support the key algorithm
         if key and not algorithm and not derived_alg:
