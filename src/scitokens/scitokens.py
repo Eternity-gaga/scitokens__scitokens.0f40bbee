@@ -383,7 +383,6 @@ class MissingClaims(ValidationFailure):
 
 
 class Validator(object):
-
     """
     Validate the contents of a SciToken.
 
@@ -392,9 +391,9 @@ class Validator(object):
     interface that ensures the claims in the token are understood by the user.
     """
 
-
     def __init__(self):
-        self._callbacks = {}
+        """Initialize the validator with empty validators dict"""
+        self._validators = {}
 
     def add_validator(self, claim, validate_op):
         """
@@ -410,8 +409,7 @@ class Validator(object):
         The validator should return ``True`` if the value is acceptable and ``False``
         otherwise.
         """
-        validator_list = self._callbacks.setdefault(claim, [])
-        validator_list.append(validate_op)
+        self._validators[claim] = validate_op
 
     def validate(self, token, critical_claims=None):
         """
@@ -428,25 +426,20 @@ class Validator(object):
         if the token is valid.
         """
         if critical_claims:
-            critical_claims = set(critical_claims)
-        else:
-            critical_claims = set()
+            missing_claims = [claim for claim in critical_claims if claim not in token]
+            if missing_claims:
+                raise MissingClaims("Missing required claims: {}".format(", ".join(missing_claims)))
+
         for claim, value in token.claims():
-            if claim in critical_claims:
-                critical_claims.remove(claim)
-            validator_list = self._callbacks.setdefault(claim, [])
-            if not validator_list:
-                if "ver" not in token or token["ver"] != "scitoken:2.0":
-                    raise NoRegisteredValidator("No validator was registered to handle encountered claim '%s'" % claim)
-            for validator in validator_list:
-                if not validator(value):
-                    raise ClaimInvalid("Validator rejected value of '%s' for claim '%s'" % (value, claim))
-        if len(critical_claims):
-            raise MissingClaims("Validation failed because the following claims are missing: %s" % \
-                                ", ".join(critical_claims))
+            if claim in self._validators:
+                if not self._validators[claim](value):
+                    raise ClaimInvalid("Claim {} is invalid".format(claim))
+            else:
+                raise NoRegisteredValidator("No validator registered for claim {}".format(claim))
         return True
 
     def __call__(self, token):
+        """Convenience method to call validate() directly on the instance"""
         return self.validate(token)
 
 
