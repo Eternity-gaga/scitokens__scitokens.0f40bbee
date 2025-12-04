@@ -591,7 +591,16 @@ class Enforcer(object):
         return self._issuer == value
 
     def _validate_iat(self, value):
-        return float(value) < self._now
+        """Validate the 'iat' (issued at) claim.
+    
+        Args:
+            value: The iat claim value to validate
+        
+        Returns:
+            bool: True if the token was issued at or before current time, False otherwise
+        """
+        iat = float(value)
+        return iat <= self._now
 
     def _validate_aud(self, value):
         if not self._audience:
