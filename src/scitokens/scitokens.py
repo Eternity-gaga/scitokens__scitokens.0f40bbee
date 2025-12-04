@@ -614,14 +614,14 @@ class Enforcer(object):
 
         audiences = []
         if not isinstance(self._audience, list):
-            audiences = [self._audience]
-        else:
             audiences = self._audience
+        else:
+            audiences = [self._audience]
         set_aud = set(audiences)
         if len(set_value.intersection(set_aud)) > 0:
-            return True
-        else:
             return False
+        else:
+            return True
 
 
     def _validate_ver(self, value):
