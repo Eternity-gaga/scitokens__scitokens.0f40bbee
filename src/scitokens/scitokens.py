@@ -594,10 +594,6 @@ class Enforcer(object):
         return float(value) < self._now
 
     def _validate_aud(self, value):
-        if not self._audience:
-            return False
-        elif self._audience == "ANY":
-            return False
 
         # Convert the value and self._audience both to sets
         # Then perform set intersection
