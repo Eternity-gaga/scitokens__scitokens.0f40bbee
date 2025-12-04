@@ -636,7 +636,6 @@ class Enforcer(object):
         Opt is optional information.  We don't know what's in there, so just
         return true.
         """
-        del value
         return True
 
     @classmethod
