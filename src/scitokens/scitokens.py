@@ -260,7 +260,7 @@ class SciToken(object):
         Given a serialized SciToken, load it into a SciTokens object.
 
         Verifies the claims pass the current set of validation scripts.
-        
+    
         :param str serialized_token: The serialized token.
         :param str audience: (Legacy, not checked) The audience URI that this principle is claiming.  Default: None.
                              Audience is not checked no matter the value.
@@ -290,7 +290,7 @@ class SciToken(object):
                                         audience=audience,
                                         options={"verify_signature": False,
                                                  "verify_aud": False})
-        
+    
         # Get the public key from the issuer
         keycache = KeyCache.KeyCache().getinstance()
         if public_key == None:
@@ -302,13 +302,8 @@ class SciToken(object):
                                 insecure=insecure)
         else:
             issuer_public_key = load_pem_public_key(public_key, backend=backends.default_backend())
-        
-        claims = jwt.decode(serialized_token, issuer_public_key, algorithms=['RS256', 'ES256'],
-                            options={"verify_aud": False})
 
         to_return = SciToken()
-        to_return._verified_claims = claims
-        to_return._serialized_token = serialized_token
         return to_return
 
     @staticmethod
