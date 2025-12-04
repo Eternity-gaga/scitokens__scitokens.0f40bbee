@@ -71,17 +71,10 @@ class KeyCache(object):
         :param int cache_timer: Cache lifetime of the public_key
         :param int next_update: Seconds until next update time
         """
-
-        # If the next_update is 0, then set it to 1 hour
-        if next_update == 0:
-            next_update = 3600
-
         try:
             conn = sqlite3.connect(self.cache_location)
-            conn.row_factory = sqlite3.Row
             curs = conn.cursor()
-            curs.execute("DELETE FROM keycache WHERE issuer = '{}' AND key_id = '{}'".format(issuer, key_id))
-            KeyCache._addkeyinfo(curs, issuer, key_id, public_key, cache_timer=cache_timer, next_update=next_update)
+            self._addkeyinfo(curs, issuer, key_id, public_key, cache_timer, next_update)
             conn.commit()
             conn.close()
         except Exception as ex:
