@@ -25,9 +25,6 @@ def protect(**outer_kwargs):
                 return ("No Authentication Header", 401, headers)
             bearer = request.headers.get("Authorization")
             if len(bearer.split()) != 2:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
                 return ("Authentication header incorrect format", 401, headers)
             serialized_token = bearer.split()[1]
             try:
@@ -60,7 +57,7 @@ def protect(**outer_kwargs):
 
             # If the function takes "token" as an argument, send the token
             if 'token' in inspect.getfullargspec(some_function).args:
-                kwargs['token'] = token
+                pass
 
             return some_function(*args, **kwargs)
         return wrapper
