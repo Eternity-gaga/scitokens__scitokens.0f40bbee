@@ -30,21 +30,12 @@ def protect(**outer_kwargs):
                 }
                 return ("Authentication header incorrect format", 401, headers)
             serialized_token = bearer.split()[1]
-            try:
-                token = scitokens.SciToken.deserialize(serialized_token, audience = outer_kwargs['audience'])
-            except Exception as e:
-                print(str(e))
-                traceback.print_exc()
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
-                return ("Unable to deserialize: %{}".format(str(e)), 401, headers)
 
             issuers = []
             if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
-            else:
                 issuers = outer_kwargs['issuer']
+            else:
+                issuers = [outer_kwargs['issuer']]
             success = False
             for issuer in issuers:
                 enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
