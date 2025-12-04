@@ -226,11 +226,11 @@ class SciToken(object):
         if claim in self._verified_claims:
             del self._verified_claims[claim]
             deleted = True
-        
+    
         if deleted:
-            return
-        else:
             raise KeyError(claim)
+        else:
+            return
 
     def get(self, claim, default=None, verified_only=False):
         """
