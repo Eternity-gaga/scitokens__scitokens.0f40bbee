@@ -392,26 +392,8 @@ class Validator(object):
     interface that ensures the claims in the token are understood by the user.
     """
 
-
-    def __init__(self):
-        self._callbacks = {}
-
-    def add_validator(self, claim, validate_op):
-        """
-        Add a validation callback for a given claim.  When the given ``claim``
-        encountered in a token, ``validate_op`` object will be called with the
-        following signature::
-
-        >>> validate_op(value)
-
-        where ``value`` is the value of the token's claim converted to a python
-        object.
-
-        The validator should return ``True`` if the value is acceptable and ``False``
-        otherwise.
-        """
-        validator_list = self._callbacks.setdefault(claim, [])
-        validator_list.append(validate_op)
+    def __call__(self, token):
+        return self.validate(token)
 
     def validate(self, token, critical_claims=None):
         """
@@ -446,8 +428,26 @@ class Validator(object):
                                 ", ".join(critical_claims))
         return True
 
-    def __call__(self, token):
-        return self.validate(token)
+    def add_validator(self, claim, validate_op):
+        """
+        Add a validation callback for a given claim.  When the given ``claim``
+        encountered in a token, ``validate_op`` object will be called with the
+        following signature::
+
+        >>> validate_op(value)
+
+        where ``value`` is the value of the token's claim converted to a python
+        object.
+
+        The validator should return ``True`` if the value is acceptable and ``False``
+        otherwise.
+        """
+        validator_list = self._callbacks.setdefault(claim, [])
+        validator_list.append(validate_op)
+
+
+    def __init__(self):
+        self._callbacks = {}
 
 
 class EnforcementError(Exception):
