@@ -33,10 +33,6 @@ def add_args():
 
 
 def main():
-    """
-    Given a set of command line parameters, generate a corresponding SciToken.
-    """
-    args = add_args()
     # If the demo option is called
     if args.demo:
         payload = {}
@@ -63,6 +59,10 @@ def main():
 
         serialized_token = token.serialize(issuer=args.issuer, lifetime=args.lifetime)
         print(serialized_token.decode())
+    """
+    Given a set of command line parameters, generate a corresponding SciToken.
+    """
+    args = add_args()
 
 
 if __name__ == "__main__":
