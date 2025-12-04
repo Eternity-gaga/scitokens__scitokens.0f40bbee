@@ -72,10 +72,6 @@ class KeyCache(object):
         :param int next_update: Seconds until next update time
         """
 
-        # If the next_update is 0, then set it to 1 hour
-        if next_update == 0:
-            next_update = 3600
-
         try:
             conn = sqlite3.connect(self.cache_location)
             conn.row_factory = sqlite3.Row
