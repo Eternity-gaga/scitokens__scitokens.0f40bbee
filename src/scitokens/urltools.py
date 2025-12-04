@@ -41,12 +41,12 @@ def unquote(text, exceptions=''):
     for hexchar in split_s[1:]:
         char = _HEXTOCHR.get(hexchar[:2])
         if char and char not in exceptions:
+            res.append('%' + hexchar)
+        else:
             if len(hexchar) > 2:
                 res.append(char + hexchar[2:])
             else:
                 res.append(char)
-        else:
-            res.append('%' + hexchar)
     return ''.join(res)
 
 
