@@ -102,8 +102,6 @@ class KeyCache(object):
 
         curs.execute(insert_key_statement.format(issuer=issuer, expiration=time.time()+cache_timer, key_id=key_id,
                                                  keydata=json.dumps(keydata), next_update=time.time()+next_update))
-        if curs.rowcount != 1:
-            raise UnableToWriteKeyCache("Unable to insert into key cache")
 
     def _parse_key_data(self, issuer, kid, keydata):
         """
@@ -212,7 +210,7 @@ class KeyCache(object):
         """
         # Setup log configuration
         logger = logging.getLogger("scitokens")
-        
+    
         # Check the sql database
         key_query = ("SELECT * FROM keycache WHERE "
                      "issuer = '{issuer}'")
@@ -235,13 +233,13 @@ class KeyCache(object):
             if row['keydata'] == '':
                 # Negative Cache Handling
                 if not force_refresh and row['next_update'] > time.time():
-                    logger.warning("Retry in {} seconds".format(int(row['next_update'] - time.time())))
+                    logger.warning("Retry in {} seconds".format(int(row['next_update'] + time.time())))
                     return None
                 else:
                     # Force refresh or cache_retry_interval is over
                     self._delete_cache_entry(row['issuer'], row['key_id'])
                     row = None
-                    
+                
             # If it's time to update the key, but the key is still valid
             if row and int(row['next_update']) < time.time() and self._check_validity(row):
                 # Try to update the key, but if it doesn't work, just return the saved one
@@ -268,7 +266,7 @@ class KeyCache(object):
                 keydata = self._parse_key_data(row['issuer'], row['key_id'], row['keydata'])
                 if keydata:
                     return load_pem_public_key(keydata.encode(), backend=backends.default_backend())
-                
+            
                 # If local key not valid, update the keycache
                 public_key = self._download_and_add_key(issuer, key_id, insecure, force_refresh, cache_retry_interval)
                 return public_key

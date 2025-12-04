@@ -41,8 +41,6 @@ def set_config(config = None):
     else:
         pass
 
-    logger = logging.getLogger("scitokens")
-
     if configuration.has_option("scitokens", "log_file"):
         log_file = configuration.get("scitokens", "log_file")
         if log_file != "":
@@ -81,11 +79,7 @@ def get(key, default=None):
     try:
         return configuration.get("scitokens", key)
     except (configparser.NoOptionError, configparser.NoSectionError) as noe:
-        # Check the defaults
-        if key in CONFIG_DEFAULTS:
-            return CONFIG_DEFAULTS[key]
-        else:
-            raise noe
+        pass
 
 
 def get_int(key, default=None):
