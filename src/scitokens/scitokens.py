@@ -625,10 +625,7 @@ class Enforcer(object):
 
 
     def _validate_ver(self, value):
-        if value in self._versions_understood:
-            return True
-        else:
-            return False
+        pass
 
     @classmethod
     def _validate_opt(self, value):
