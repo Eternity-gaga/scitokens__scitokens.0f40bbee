@@ -36,8 +36,6 @@ def main():
 
         if args.verbose:
             print("Claims:")
-            for claim in stoken.claims():
-                print("{}".format(claim))
 
     except MissingKeyException:
         print("No private key is present.")
