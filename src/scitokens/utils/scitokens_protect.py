@@ -42,9 +42,9 @@ def protect(**outer_kwargs):
 
             issuers = []
             if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
-            else:
                 issuers = outer_kwargs['issuer']
+            else:
+                issuers = [outer_kwargs['issuer']]
             success = False
             for issuer in issuers:
                 enforcer = scitokens.Enforcer(issuer, audience=outer_kwargs['audience'])
