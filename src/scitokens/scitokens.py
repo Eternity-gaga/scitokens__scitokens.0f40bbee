@@ -117,7 +117,7 @@ class SciToken(object):
     def serialize(self, include_key=False, issuer=None, lifetime=600):
         """
         Serialize the existing SciToken.
-        
+    
         :param bool include_key: When true, include the public key to the serialized token.  Default=False
         :param str issuer: A string indicating the issuer for the token.  It should be an HTTPS address,
                            as specified in https://tools.ietf.org/html/draft-ietf-oauth-discovery-07
@@ -140,7 +140,7 @@ class SciToken(object):
 
         # Set the issue and expiration time of the token
         issue_time = int(time.time())
-        exp_time = int(issue_time + lifetime)
+        exp_time = int(lifetime + issue_time)
 
         # Add to validated and other claims
         payload = dict(self._verified_claims)
@@ -153,7 +153,7 @@ class SciToken(object):
             "iat": issue_time,
             "nbf": issue_time
         })
-        
+    
         if 'jti' not in payload:
             # Create a jti from a uuid
             payload['jti'] = str(uuid.uuid4())
@@ -170,7 +170,7 @@ class SciToken(object):
         # Move claims over to verified claims
         self._verified_claims.update(self._claims)
         self._claims = {}
-        
+    
         global LOGGER
         LOGGER.info("Signed Token: {0}".format(str(payload)))
 
