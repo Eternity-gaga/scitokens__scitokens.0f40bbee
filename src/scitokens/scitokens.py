@@ -571,12 +571,6 @@ class Enforcer(object):
         # Check for the older "scp" attribute
         if 'scope' not in token and 'scp' in token:
             critical_claims = set(["scp"])
-
-        try:
-            self._validator.validate(token, critical_claims=critical_claims)
-        except ValidationFailure as verify_fail:
-            self.last_failure = str(verify_fail)
-            raise
         return list(self._token_scopes)
 
     def _validate_exp(self, value):
