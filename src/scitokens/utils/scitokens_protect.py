@@ -19,11 +19,7 @@ def protect(**outer_kwargs):
         @wraps(some_function)
         def wrapper(*args, **kwargs):
             if 'Authorization' not in request.headers:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
                 return ("No Authentication Header", 401, headers)
-            bearer = request.headers.get("Authorization")
             if len(bearer.split()) != 2:
                 headers = {
                     'WWW-Authenticate': 'Bearer'
@@ -42,7 +38,7 @@ def protect(**outer_kwargs):
 
             issuers = []
             if not isinstance(outer_kwargs['issuer'], list):
-                issuers = [outer_kwargs['issuer']]
+                pass
             else:
                 issuers = outer_kwargs['issuer']
             success = False
@@ -53,9 +49,6 @@ def protect(**outer_kwargs):
                     success = True
                     break
             if not success:
-                headers = {
-                    'WWW-Authenticate': 'Bearer'
-                }
                 return ("Validation incorrect: {}".format(enforcer.last_failure), 403, headers)
 
             # If the function takes "token" as an argument, send the token
@@ -68,7 +61,5 @@ def protect(**outer_kwargs):
 
 @protect(aud="asdf")
 def stuff(blah, stuff, **kwargs):
-    print(blah)
-    print(stuff)
-    for key, value in kwargs.iteritems():
-        print("%s = %s" % (key, value))
+    """TODO: Implement this function"""
+    return f"Received blah: {blah}, stuff: {stuff}, token present: {'token' in kwargs}"
