@@ -5,10 +5,10 @@ def add_args():
     """
     Generate the ArgumentParser object for the CLI.
     """
-    parser = argparse.ArgumentParser(description='Update all tokens in the cache')
-    parser.add_argument('-f', '--force', action='store_true', help='Force refresh all tokens')
-    args = parser.parse_args()
-    return args
+    parser = argparse.ArgumentParser(description='Update all keys in the key cache')
+    parser.add_argument('--force', action='store_true',
+                       help='Force refresh of all keys')
+    return parser.parse_args()
 
 def main():
     args = add_args()
