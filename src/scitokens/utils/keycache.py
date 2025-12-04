@@ -401,41 +401,33 @@ class KeyCache(object):
         2. $XDG_CACHE_HOME
         3. .cache subdirectory of home directory as returned by the password database
         """
-        logger = logging.getLogger("scitokens")
-        config_cache_location = config.get('cache_location')
-        xdg_cache_home = os.environ.get("XDG_CACHE_HOME", None)
-        home_dir = os.path.expanduser("~")
-
-        if config_cache_location != "":
-            cache_dir = config_cache_location
-        elif xdg_cache_home != None:
-            cache_dir = xdg_cache_home
-        elif home_dir != None:
-            cache_dir = os.path.join(home_dir, ".cache")
-
-        if not os.path.exists(cache_dir):
-            try:
-                os.makedirs(cache_dir)
-            except OSError as ose:
-                # Unable to create a cache is not a fatal error
-                logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
-                # If we couldn't create the cache directory, just return, nothing more to do here
-                return None
-
-        keycache_dir = os.path.join(cache_dir, "scitokens")
+        # First try configuration
+        cache_dir = config.get("cache_location")
+        if cache_dir:
+            cache_dir = os.path.expanduser(cache_dir)
+        else:
+            # Then try XDG_CACHE_HOME
+            cache_dir = os.environ.get("XDG_CACHE_HOME")
+            if not cache_dir:
+                # Fall back to ~/.cache
+                cache_dir = os.path.join(os.path.expanduser("~"), ".cache")
+    
+        # Create the directory if it doesn't exist
         try:
-            if not os.path.exists(keycache_dir):
-                os.makedirs(keycache_dir)
-        except OSError as ose:
-            # Unable to create directories is not a fatal error
-            logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
-            return None
-
-        keycache_file = os.path.join(keycache_dir, CACHE_FILENAME)
-        if not os.path.exists(keycache_file):
-            self._initialize_cachedb(keycache_file)
-
-        return keycache_file
+            os.makedirs(cache_dir, exist_ok=True)
+        except OSError as e:
+            raise UnableToCreateCache("Unable to create cache directory: {}".format(str(e)))
+    
+        cache_file = os.path.join(cache_dir, CACHE_FILENAME)
+    
+        # Initialize the database if it doesn't exist
+        if not os.path.exists(cache_file):
+            try:
+                self._initialize_cachedb(cache_file)
+            except Exception as e:
+                raise UnableToCreateCache("Unable to initialize cache database: {}".format(str(e)))
+    
+        return cache_file
 
     @staticmethod
     def _initialize_cachedb(sql_file):
