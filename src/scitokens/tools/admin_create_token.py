@@ -37,32 +37,45 @@ def main():
     Given a set of command line parameters, generate a corresponding SciToken.
     """
     args = add_args()
-    # If the demo option is called
+    
     if args.demo:
-        payload = {}
-        for claim in args.claims:
-            (key, value) = claim.split('=', 1)
-            payload[key] = value
-        print(scitokens.utils.demo.token(payload))
-
-    else:
-        with open(args.keyfile, "r") as file_pointer:
-            private_key_contents = file_pointer.read()
-
-        loaded_private_key = serialization.load_pem_private_key(
-            private_key_contents.encode(),
-            password=None, # Hey, it's a sample file committed to disk...
+        # Use demo mode
+        token = scitokens.utils.demo.generate_demo_token()
+        print(token.serialize())
+        return
+    
+    # Parse claims from command line
+    claims = {}
+    for claim in args.claims:
+        if '=' not in claim:
+            continue
+        key, value = claim.split('=', 1)
+        claims[key] = value
+    
+    # Load private key
+    with open(args.keyfile, 'rb') as key_file:
+        private_key = serialization.load_pem_private_key(
+            key_file.read(),
+            password=None,
             backend=default_backend()
         )
-
-        token = scitokens.SciToken(key=loaded_private_key, key_id=args.key_id)
-
-        for claim in args.claims:
-            (key, value) = claim.split('=', 1)
-            token.update_claims({key: value})
-
-        serialized_token = token.serialize(issuer=args.issuer, lifetime=args.lifetime)
-        print(serialized_token.decode())
+    
+    # Create token
+    token = scitokens.SciToken(key=private_key, key_id=args.key_id)
+    
+    # Add claims
+    for key, value in claims.items():
+        token[key] = value
+    
+    # Set issuer if provided
+    if args.issuer:
+        token['iss'] = args.issuer
+    
+    # Set expiration
+    token.update_expires(args.lifetime)
+    
+    # Serialize and print token
+    print(token.serialize())
 
 
 if __name__ == "__main__":
