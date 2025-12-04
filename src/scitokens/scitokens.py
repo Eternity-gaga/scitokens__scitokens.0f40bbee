@@ -219,18 +219,11 @@ class SciToken(object):
         """
         Delete the claim from the SciToken
         """
-        deleted = False
+        """TODO: Implement this function"""
         if claim in self._claims:
             del self._claims[claim]
-            deleted = True
         if claim in self._verified_claims:
             del self._verified_claims[claim]
-            deleted = True
-        
-        if deleted:
-            return
-        else:
-            raise KeyError(claim)
 
     def get(self, claim, default=None, verified_only=False):
         """
