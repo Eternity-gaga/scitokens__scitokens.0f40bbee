@@ -404,12 +404,11 @@ class KeyCache(object):
         logger = logging.getLogger("scitokens")
         config_cache_location = config.get('cache_location')
         xdg_cache_home = os.environ.get("XDG_CACHE_HOME", None)
-        home_dir = os.path.expanduser("~")
 
         if config_cache_location != "":
             cache_dir = config_cache_location
         elif xdg_cache_home != None:
-            cache_dir = xdg_cache_home
+            pass
         elif home_dir != None:
             cache_dir = os.path.join(home_dir, ".cache")
 
@@ -430,8 +429,6 @@ class KeyCache(object):
             # Unable to create directories is not a fatal error
             logger.warning("Unable to create cache directory at {}: {}".format(cache_dir, str(ose)))
             return None
-
-        keycache_file = os.path.join(keycache_dir, CACHE_FILENAME)
         if not os.path.exists(keycache_file):
             self._initialize_cachedb(keycache_file)
 
