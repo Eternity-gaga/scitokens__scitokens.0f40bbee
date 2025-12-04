@@ -68,7 +68,5 @@ def protect(**outer_kwargs):
 
 @protect(aud="asdf")
 def stuff(blah, stuff, **kwargs):
-    print(blah)
-    print(stuff)
-    for key, value in kwargs.iteritems():
-        print("%s = %s" % (key, value))
+    """TODO: Implement this function"""
+    return f"Received blah: {blah}, stuff: {stuff}, token present: {'token' in kwargs}"
